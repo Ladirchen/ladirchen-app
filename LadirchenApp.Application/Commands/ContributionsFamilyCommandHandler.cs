@@ -48,11 +48,13 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       ?? throw new FamilyCommandException("The family progression has not been initialized.");
     var payload = RequiredObject(command.Payload);
     var now = TimeProvider.GetUtcNow();
+    var localDate = family.Root.TimeZone.LocalDate(now);
     var operationId = OperationId(command);
     ContributionPresentationState? addedContribution = null;
     IReadOnlyList<ContributionPresentationState> addedContributions = [];
     ContributionPresentationState? updatedContribution = null;
     ContributionPresentationState? updatedFocus = null;
+    FocusAchievementPresentationState? addedFocusAchievement = null;
     ContributionId? celebratedContributionId = null;
     var notifications = new List<FamilyUserNotification>();
 
@@ -100,7 +102,7 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
           now
         );
         notifications.Add(RewardNotification(approvedContribution, reward.Total));
-        updatedFocus = SettleFocusBonus(
+        var focusSettlement = SettleFocusCompletion(
           economy,
           loadedEconomy.Presentation,
           command,
@@ -110,6 +112,8 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
           now,
           notifications
         );
+        updatedFocus = focusSettlement.UpdatedFocus;
+        addedFocusAchievement = focusSettlement.Achievement;
         addedContribution = CreateNextRecurringContribution(
           economy,
           loadedEconomy.Presentation,
@@ -126,6 +130,17 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       case "contributions.add-focus":
         family.Root.RequireAdministrator(command.ActorId);
         addedContribution = AddFocus(economy, command.ActorId, payload, now);
+        break;
+      case "contributions.convert-to-focus":
+        family.Root.RequireAdministrator(command.ActorId);
+        updatedContribution = ConvertToFocus(
+          family.Root,
+          economy,
+          loadedEconomy.Presentation,
+          command.ActorId,
+          payload,
+          now
+        );
         break;
       case "contributions.add-focus-preparations":
         family.Root.RequireAdministrator(command.ActorId);
@@ -183,6 +198,17 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       case "contributions.delete":
         economy.DeleteContribution(command.ActorId, ContributionId(payload), now);
         break;
+      case "contributions.resolve-overdue":
+        family.Root.RequireAdministrator(command.ActorId);
+        addedFocusAchievement = ResolveOverdueContribution(
+          economy,
+          loadedEconomy.Presentation,
+          command.ActorId,
+          ContributionId(payload),
+          localDate,
+          now
+        );
+        break;
       case "contributions.delete-promotion":
         economy.DeletePromotion(
           command.ActorId,
@@ -221,6 +247,7 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       addedContributions,
       updatedContribution,
       updatedFocus,
+      addedFocusAchievement,
       celebratedContributionId
     );
     var period = IsoWeekPeriod.For(family.Root.TimeZone.LocalDate(now));
@@ -348,6 +375,71 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
     );
   }
 
+  private static FocusAchievementPresentationState? ResolveOverdueContribution(
+    FamilyEconomy economy,
+    FamilyEconomyPresentationState presentation,
+    FamilyMemberId actorId,
+    ContributionId contributionId,
+    DateOnly localDate,
+    DateTimeOffset now
+  )
+  {
+    var contribution = economy.Contributions.SingleOrDefault(item => item.Id == contributionId)
+      ?? throw new FamilyCommandException("The contribution does not exist.");
+    var contributionPresentation = presentation.Contributions.SingleOrDefault(
+      item => item.ContributionId == contributionId
+    ) ?? throw new FamilyCommandException("Presentation data for the contribution is missing.");
+    var dueDate = contributionPresentation.IsFocus
+      ? contributionPresentation.FocusEndDate
+      : contributionPresentation.DueDate;
+    var preparationIds = contributionPresentation.IsFocus
+      ? presentation.Contributions
+        .Where(item => item.FocusId == contributionId.Value)
+        .Select(item => item.ContributionId)
+        .ToArray()
+      : [];
+    var focusIsComplete = preparationIds.Length > 0 && economy.Contributions
+      .Where(item => preparationIds.Contains(item.Id))
+      .All(item => item.Status == ContributionStatus.Approved);
+
+    Require(
+      contribution.Status != ContributionStatus.Approved,
+      "An approved contribution cannot be resolved."
+    );
+    Require(
+      (dueDate is not null && dueDate < localDate) || focusIsComplete,
+      "Only overdue work or a completed focus goal can be resolved."
+    );
+
+    FocusAchievementPresentationState? achievement = null;
+
+    if (contributionPresentation.IsFocus)
+    {
+      if (focusIsComplete && presentation.FocusAchievements.All(item => item.FocusId != contributionId))
+      {
+        achievement = CreateFocusAchievement(
+          contribution,
+          contributionPresentation,
+          economy.Contributions.Where(item => preparationIds.Contains(item.Id)),
+          now
+        );
+      }
+
+      var openPreparationIds = preparationIds
+        .Where(id => economy.Contributions.Single(item => item.Id == id).Status != ContributionStatus.Approved)
+        .ToArray();
+
+      foreach (var preparationId in openPreparationIds)
+      {
+        economy.DeleteContribution(actorId, preparationId, now);
+      }
+    }
+
+    economy.DeleteContribution(actorId, contributionId, now);
+
+    return achievement;
+  }
+
   private static ContributionPresentationState AddFocus(
     FamilyEconomy economy,
     FamilyMemberId actorId,
@@ -379,6 +471,74 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       now
     );
 
+    return FocusPresentation(id, payload, period, startDate, endDate, completionBonus);
+  }
+
+  private static ContributionPresentationState ConvertToFocus(
+    Family family,
+    FamilyEconomy economy,
+    FamilyEconomyPresentationState presentation,
+    FamilyMemberId actorId,
+    JsonElement payload,
+    DateTimeOffset now
+  )
+  {
+    var id = ContributionId(payload);
+    var contribution = economy.Contributions.SingleOrDefault(item => item.Id == id)
+      ?? throw new FamilyCommandException("The contribution does not exist.");
+    var contributionPresentation = presentation.Contributions.SingleOrDefault(
+      item => item.ContributionId == id
+    ) ?? throw new FamilyCommandException("Presentation data for the contribution is missing.");
+    Require(!contributionPresentation.IsFocus, "The contribution is already a focus goal.");
+    Require(
+      contribution.Status == ContributionStatus.Available,
+      "Only an available contribution can be converted to a focus goal."
+    );
+    Require(
+      economy.Promotions.All(item => item.ContributionId != id),
+      "A contribution with a promotion cannot be converted to a focus goal."
+    );
+    Require(contribution.AssigneeId is not null, "An assigned contribution is required.");
+    var assigneeId = new FamilyMemberId(RequiredString(payload, "assigneeId"));
+    Require(
+      family.ActiveMember(assigneeId).Role == MemberRole.Child,
+      "A focus goal must be assigned to a child."
+    );
+    var period = RequiredString(payload, "period");
+    Require(period is "date" or "weekly" or "monthly", "The focus period is invalid.");
+    var startDate = RequiredDate(payload, "startDate");
+    var endDate = RequiredDate(payload, "endDate");
+    Require(endDate >= startDate, "The focus end date must not be before its start date.");
+    var completionBonus = Round(RequiredDecimal(payload, "completionBonus"));
+    Require(
+      completionBonus >= 0 && completionBonus <= SpecialGiftPolicy.MaximumAmount,
+      "The focus completion bonus is invalid."
+    );
+    economy.UpdateContribution(
+      actorId,
+      id,
+      new ContributionDefinition(
+        RequiredString(payload, "title"),
+        ContributionKind.Extra,
+        new LadirchenAmount(0),
+        new Percentage(0),
+        assigneeId
+      ),
+      now
+    );
+
+    return FocusPresentation(id, payload, period, startDate, endDate, completionBonus);
+  }
+
+  private static ContributionPresentationState FocusPresentation(
+    ContributionId id,
+    JsonElement payload,
+    string period,
+    DateOnly startDate,
+    DateOnly endDate,
+    decimal completionBonus
+  )
+  {
     return new ContributionPresentationState(
       id,
       RequiredString(payload, "description"),
@@ -408,6 +568,8 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       item => item.ContributionId == focusId && item.IsFocus
     ) ?? throw new FamilyCommandException("The focus does not exist.");
     var focus = economy.Contributions.Single(item => item.Id == focusId);
+    var focusAssigneeId = focus.AssigneeId
+      ?? throw new FamilyCommandException("The focus does not have an assignee.");
     var minutes = RequiredInt(payload, "minutes");
     Require(minutes >= 1 && minutes <= 1440, "Preparation minutes must be between 1 and 1440.");
     var reward = Round(RequiredDecimal(payload, "reward"));
@@ -434,7 +596,7 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
           ContributionKind.School,
           new LadirchenAmount(reward),
           new Percentage(0),
-          focus.AssigneeId
+          focusAssigneeId
         ),
         now
       );
@@ -699,7 +861,10 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
     return id;
   }
 
-  private static ContributionPresentationState? SettleFocusBonus(
+  private static (
+    ContributionPresentationState? UpdatedFocus,
+    FocusAchievementPresentationState? Achievement
+  ) SettleFocusCompletion(
     FamilyEconomy economy,
     FamilyEconomyPresentationState presentation,
     FamilyCommand command,
@@ -716,7 +881,7 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
 
     if (approvedPresentation.FocusId is null)
     {
-      return null;
+      return (null, null);
     }
 
     var focusId = new ContributionId(approvedPresentation.FocusId);
@@ -724,9 +889,9 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       item => item.ContributionId == focusId && item.IsFocus
     ) ?? throw new FamilyCommandException("The linked focus does not exist.");
 
-    if (focusPresentation.FocusBonusPaid || focusPresentation.FocusCompletionBonus <= 0 || stars != 5)
+    if (focusPresentation.FocusCompleted)
     {
-      return null;
+      return (null, null);
     }
 
     var preparationIds = presentation.Contributions
@@ -739,34 +904,89 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
 
     if (!allCompleted)
     {
-      return null;
+      return (null, null);
     }
 
     var focus = economy.Contributions.Single(item => item.Id == focusId);
     var childId = focus.AssigneeId
       ?? throw new FamilyCommandException("The focus does not have a child.");
-    economy.GrantFocusCompletionBonus(
-      actorId,
-      childId,
-      new LadirchenAmount(focusPresentation.FocusCompletionBonus),
-      $"5-Sterne-Abschlussbonus: {focus.Title}",
-      new TransactionId($"{command.CommandId:N}-focus"),
-      now
-    );
+    var bonusPaid = focusPresentation.FocusBonusPaid;
+
+    if (!bonusPaid && focusPresentation.FocusCompletionBonus > 0 && stars == 5)
+    {
+      economy.GrantFocusCompletionBonus(
+        actorId,
+        childId,
+        new LadirchenAmount(focusPresentation.FocusCompletionBonus),
+        $"5-Sterne-Abschlussbonus: {focus.Title}",
+        new TransactionId($"{command.CommandId:N}-focus"),
+        now
+      );
+      bonusPaid = true;
+    }
+
+    var bodyDe = bonusPaid
+      ? $"Du hast für „{focus.Title}“ einen Pokal gewonnen und {focusPresentation.FocusCompletionBonus:0.##} Ladirchen Bonus erhalten."
+      : $"Du hast für „{focus.Title}“ einen Pokal gewonnen. Stark gemacht!";
+    var bodyEn = bonusPaid
+      ? $"You earned a trophy for “{focus.Title}” and received a {focusPresentation.FocusCompletionBonus:0.##} Ladirchen bonus."
+      : $"You earned a trophy for “{focus.Title}”. Great work!";
     notifications.Add(new FamilyUserNotification(
       childId,
-      "Fokusziel erreicht",
-      $"Du hast den Fokus „{focus.Title}“ mit 5 Sternen abgeschlossen und {focusPresentation.FocusCompletionBonus:0.##} Ladirchen Bonus erhalten.",
-      "Focus goal reached",
-      $"You completed “{focus.Title}” with five stars and received a {focusPresentation.FocusCompletionBonus:0.##} Ladirchen bonus.",
-      "/#/contributions",
-      $"focus-bonus-{focusId.Value}"
+      "Pokal gewonnen",
+      bodyDe,
+      "Trophy earned",
+      bodyEn,
+      $"/app?achievement={focusId.Value}",
+      $"focus-completed-{focusId.Value}"
     ));
 
-    return focusPresentation with
-    {
-      FocusBonusPaid = true
-    };
+    return (
+      focusPresentation with
+      {
+        FocusBonusPaid = bonusPaid,
+        FocusCompleted = true
+      },
+      CreateFocusAchievement(focus, focusPresentation, economy.Contributions
+        .Where(item => preparationIds.Contains(item.Id)), now)
+    );
+  }
+
+  private static FocusAchievementPresentationState CreateFocusAchievement(
+    Contribution focus,
+    ContributionPresentationState presentation,
+    IEnumerable<Contribution> preparations,
+    DateTimeOffset achievedAt
+  )
+  {
+    var completedPreparations = preparations
+      .Where(item => item.Status == ContributionStatus.Approved)
+      .ToArray();
+    var childId = focus.AssigneeId
+      ?? throw new FamilyCommandException("The focus does not have a child.");
+    var startDate = presentation.FocusStartDate
+      ?? throw new FamilyCommandException("The focus does not have a start date.");
+    var endDate = presentation.FocusEndDate
+      ?? throw new FamilyCommandException("The focus does not have an end date.");
+    var effectiveAchievedAt = completedPreparations
+      .Select(item => item.ApprovedAt)
+      .OfType<DateTimeOffset>()
+      .DefaultIfEmpty(achievedAt)
+      .Max();
+
+    return new FocusAchievementPresentationState(
+      focus.Id,
+      childId,
+      focus.Title,
+      presentation.Description,
+      presentation.Icon,
+      startDate,
+      endDate,
+      effectiveAchievedAt,
+      completedPreparations.Length,
+      completedPreparations.Sum(item => item.EarnedReward?.Total ?? item.Reward.Value),
+      completedPreparations.Sum(item => item.Energy.Value)
+    );
   }
 
   private static void RequireNotFocus(
@@ -787,6 +1007,7 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
     IReadOnlyList<ContributionPresentationState> addedContributions,
     ContributionPresentationState? updatedContribution,
     ContributionPresentationState? updatedFocus,
+    FocusAchievementPresentationState? addedFocusAchievement,
     ContributionId? celebratedContributionId
   )
   {
@@ -837,12 +1058,20 @@ internal sealed class ContributionsFamilyCommandHandler : TypedFamilyCommandArea
       liveIds.All(id => contributions.Any(item => item.ContributionId == id)),
       "Presentation data for a contribution is missing."
     );
+    var focusAchievements = presentation.FocusAchievements.ToList();
+
+    if (addedFocusAchievement is not null
+      && focusAchievements.All(item => item.FocusId != addedFocusAchievement.FocusId))
+    {
+      focusAchievements.Add(addedFocusAchievement);
+    }
 
     return new FamilyEconomyPresentationState(
       contributions,
       presentation.SavingGoals,
       presentation.ShopRewards,
-      presentation.GuardianGifts
+      presentation.GuardianGifts,
+      focusAchievements
     );
   }
 

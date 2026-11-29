@@ -104,9 +104,30 @@ describe("family aggregate runtime validation", () => {
 
   it("requires backend-projected available and shared savings balances", () => {
     const savings = {
+      accountStatement: [
+        {
+          amount: 9,
+          balanceChange: 9,
+          direction: "credit",
+          id: "statement-1",
+          memberId: "child-1",
+          occurredAtUtc: "2026-11-27T15:00:00Z",
+          resultingBalance: 18,
+          sourceTitle: "Mathematik",
+          transactionType: "task-reward",
+        },
+      ],
+      accountStatementMemberIds: ["child-1"],
       availableBalances: {},
       balances: {},
-      behaviorStatuses: {},
+      behaviorStatuses: {
+        "child-1": {
+          childId: "child-1",
+          level: "green",
+          tasksBlocked: false,
+          warningCount: 0,
+        },
+      },
       familyCurrencyCode: "CHF",
       goals: [],
       ladirchenPerCurrencyUnit: 1,
@@ -118,6 +139,7 @@ describe("family aggregate runtime validation", () => {
     };
 
     expect(isSavingsState(savings)).toBe(true);
+    expect(isSavingsState({ ...savings, accountStatement: undefined })).toBe(false);
     expect(isSavingsState({ ...savings, availableBalances: undefined })).toBe(false);
     expect(isSavingsState({ ...savings, sharedSavedBalances: undefined })).toBe(false);
   });
@@ -153,6 +175,8 @@ describe("family aggregate runtime validation", () => {
       visibility: "family",
     };
     const savings = {
+      accountStatement: [],
+      accountStatementMemberIds: [],
       availableBalances: {},
       balances: {},
       behaviorStatuses: {},
@@ -203,6 +227,7 @@ describe("family aggregate runtime validation", () => {
     expect(
       isContributionsState({
         contributions: [],
+        focusAchievements: [],
         currentWeekApprovedContributionCountByMember: {},
         currentWeekEarnedByMember: {},
         perfectRatingBonusPercent: 15,
@@ -218,6 +243,8 @@ describe("family aggregate runtime validation", () => {
           },
         ],
         todayEarnedByMember: {},
+        totalApprovedContributionCountByMember: {},
+        totalEarnedByMember: {},
       }),
     ).toBe(false);
   });
@@ -239,10 +266,13 @@ describe("family aggregate runtime validation", () => {
     };
 
     const currentWeekReadModel = {
+      focusAchievements: [],
       currentWeekApprovedContributionCountByMember: { "child-2": 2 },
       currentWeekEarnedByMember: { "child-2": 25 },
       perfectRatingBonusPercent: 15,
       todayEarnedByMember: { "child-2": 25 },
+      totalApprovedContributionCountByMember: { "child-2": 7 },
+      totalEarnedByMember: { "child-2": 75 },
     };
 
     expect(isContributionsState({ contributions: [contribution], ...currentWeekReadModel, promotions: [] })).toBe(true);
@@ -266,11 +296,14 @@ describe("family aggregate runtime validation", () => {
   it("requires contribution calculations projected by the backend", () => {
     const contributions = {
       contributions: [],
+      focusAchievements: [],
       currentWeekApprovedContributionCountByMember: {},
       currentWeekEarnedByMember: {},
       perfectRatingBonusPercent: 15,
       promotions: [],
       todayEarnedByMember: {},
+      totalApprovedContributionCountByMember: {},
+      totalEarnedByMember: {},
     };
 
     expect(isContributionsState(contributions)).toBe(true);

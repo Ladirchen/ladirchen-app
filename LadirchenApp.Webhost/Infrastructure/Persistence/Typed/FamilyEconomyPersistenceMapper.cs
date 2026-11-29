@@ -97,6 +97,7 @@ internal static partial class FamilyEconomyPersistenceMapper
           item.FocusId,
           item.PreparationMinutes,
           item.FocusBonusPaid,
+          item.FocusCompleted,
           item.IsVisibleToChildren
         )),
       entity.SavingGoalPresentations
@@ -119,6 +120,24 @@ internal static partial class FamilyEconomyPersistenceMapper
           new GuardianGiftId(item.GiftId),
           item.SenderName,
           item.GoalTitle
+        )),
+      (JsonSerializer.Deserialize<FocusAchievementPersistenceState[]>(
+        entity.FocusAchievementsJson,
+        _jsonOptions
+      ) ?? [])
+        .OrderBy(item => item.AchievedAt)
+        .Select(item => new FocusAchievementPresentationState(
+          new ContributionId(item.FocusId),
+          new FamilyMemberId(item.ChildId),
+          item.Title,
+          item.Description,
+          item.Icon,
+          item.StartDate,
+          item.EndDate,
+          item.AchievedAt,
+          item.PreparationCount,
+          item.EarnedLadirchen,
+          item.EarnedEnergy
         ))
     );
   }
@@ -152,6 +171,22 @@ internal static partial class FamilyEconomyPersistenceMapper
       state.ShopTaskGateOverrideMemberIds.Select(item => item.Value),
       _jsonOptions
     );
+    entity.FocusAchievementsJson = JsonSerializer.Serialize(
+      presentation.FocusAchievements.Select(item => new FocusAchievementPersistenceState(
+        item.FocusId.Value,
+        item.ChildId.Value,
+        item.Title,
+        item.Description,
+        item.Icon,
+        item.StartDate,
+        item.EndDate,
+        item.AchievedAt,
+        item.PreparationCount,
+        item.EarnedLadirchen,
+        item.EarnedEnergy
+      )),
+      _jsonOptions
+    );
     ClearCollections(entity);
     AddWalletsAndHistory(entity, state);
     AddContributions(entity, state);
@@ -175,7 +210,8 @@ internal static partial class FamilyEconomyPersistenceMapper
         new LedgerSourceState((LedgerSourceKind)item.SourceKind, item.SourceId),
         item.Reason,
         item.OccurredAtUtc,
-        OptionalMemberId(item.InitiatorMemberId)
+        OptionalMemberId(item.InitiatorMemberId),
+        item.SourceTitle
       ))
       .ToArray();
   }
@@ -218,6 +254,7 @@ internal static partial class FamilyEconomyPersistenceMapper
         SourceKind = (int)entry.Source.Kind,
         SourceId = entry.Source.Id,
         Reason = entry.Reason,
+        SourceTitle = entry.SourceTitle,
         OccurredAtUtc = entry.OccurredAtUtc,
         InitiatorMemberId = entry.InitiatorId?.Value,
       });
@@ -250,6 +287,7 @@ internal static partial class FamilyEconomyPersistenceMapper
         FocusId = item.FocusId,
         PreparationMinutes = item.PreparationMinutes,
         FocusBonusPaid = item.FocusBonusPaid,
+        FocusCompleted = item.FocusCompleted,
         IsVisibleToChildren = item.IsVisibleToChildren,
         RewardCelebrated = item.RewardCelebrated,
       });

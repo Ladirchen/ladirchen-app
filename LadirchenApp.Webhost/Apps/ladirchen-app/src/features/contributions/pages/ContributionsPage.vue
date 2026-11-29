@@ -37,15 +37,15 @@
               rounded="lg"
               size="small"
               variant="tonal"
-              @click="focusDialog = true"
+              @click="openFocusDialog"
             >
               {{ t("contributions.focus.add") }}
             </v-btn>
           </template>
         </SectionHeader>
-        <div v-if="visibleFocusGoals.length" class="focus-grid">
+        <div v-if="openFocusGoals.length" class="focus-grid">
           <BrandedCard
-            v-for="focus in visibleFocusGoals"
+            v-for="focus in openFocusGoals"
             :id="`focus-${focus.id}`"
             :key="focus.id"
             class="focus-card pa-4"
@@ -99,21 +99,68 @@
                 5 ★ · +{{ focus.completionBonus }} L
               </v-chip>
               <span v-else></span>
-              <v-btn
-                v-if="store.permissions.canManageContent || store.permissions.canManageChildTasks"
-                color="primary"
-                prepend-icon="i-mdi:calendar-plus"
-                rounded="lg"
-                size="small"
-                variant="tonal"
-                @click="openPreparationDialog(focus.id)"
-              >
-                {{ t("contributions.focus.addPreparation") }}
-              </v-btn>
+              <div class="d-flex align-center ga-2">
+                <v-btn
+                  v-if="store.permissions.canManageContent && isOverdue(focus.endDate)"
+                  color="error"
+                  prepend-icon="i-mdi:archive-remove-outline"
+                  rounded="lg"
+                  size="small"
+                  variant="tonal"
+                  @click="requestOverdueResolution(focus)"
+                >
+                  {{ t("contributions.resolveOverdue.action") }}
+                </v-btn>
+                <v-btn
+                  v-if="store.permissions.canManageContent || store.permissions.canManageChildTasks"
+                  color="primary"
+                  prepend-icon="i-mdi:calendar-plus"
+                  rounded="lg"
+                  size="small"
+                  variant="tonal"
+                  @click="openPreparationDialog(focus.id)"
+                >
+                  {{ t("contributions.focus.addPreparation") }}
+                </v-btn>
+              </div>
             </div>
           </BrandedCard>
         </div>
         <p v-else class="text-caption text-medium-emphasis">{{ t("contributions.focus.empty") }}</p>
+        <div v-if="completedFocusGoals.length" class="mt-5">
+          <strong class="text-subtitle-2">{{ t("contributions.focus.achievedTitle") }}</strong>
+          <v-list class="focus-achieved-list mt-2" rounded="xl">
+            <v-list-item
+              v-for="focus in completedFocusGoals"
+              :key="focus.id"
+              :subtitle="memberName(focus.assigneeId)"
+              :title="focus.title"
+            >
+              <template #prepend>
+                <v-avatar color="success" size="36" variant="tonal">
+                  <v-icon icon="i-mdi:check-bold" />
+                </v-avatar>
+              </template>
+              <template #append>
+                <div class="d-flex align-center ga-2">
+                  <v-chip color="success" prepend-icon="i-mdi:trophy-outline" size="small" variant="tonal">
+                    {{ t("contributions.focus.achieved") }}
+                  </v-chip>
+                  <v-btn
+                    v-if="store.permissions.canManageContent"
+                    :aria-label="t('contributions.resolveOverdue.focusAria', { title: focus.title })"
+                    color="error"
+                    icon="i-mdi:archive-remove-outline"
+                    rounded="lg"
+                    size="small"
+                    variant="tonal"
+                    @click="requestOverdueResolution(focus)"
+                  />
+                </div>
+              </template>
+            </v-list-item>
+          </v-list>
+        </div>
       </section>
 
       <v-card class="task-calendar mb-6" elevation="0" rounded="xl">
@@ -196,6 +243,8 @@
               :key="entry.contribution?.id ?? entry.focus?.id"
               class="calendar-task"
               :class="{
+                'calendar-task--completed':
+                  entry.contribution?.status === 'approved' || Boolean(entry.focus?.completed),
                 'calendar-task--focus-goal': entry.focus && !entry.contribution,
                 'calendar-task--focus-preparation': entry.focus && entry.contribution,
               }"
@@ -213,6 +262,12 @@
                 <span class="calendar-task__title">{{ entry.contribution?.title ?? entry.focus?.title }}</span>
                 <small v-if="entry.focusLabel">{{ entry.focusLabel }}</small>
               </span>
+              <v-icon
+                v-if="entry.contribution?.status === 'approved' || entry.focus?.completed"
+                color="success"
+                icon="i-mdi:check-circle"
+                size="17"
+              />
               <v-icon
                 v-if="entry.contribution?.recurrence && entry.contribution.recurrence !== 'none'"
                 icon="i-mdi:repeat"
@@ -516,52 +571,78 @@
                       variant="outlined"
                       @update:model-value="assignContribution(contribution.id, $event)"
                     />
-                    <v-btn
-                      v-if="contribution.status === 'approved'"
-                      :aria-label="t('contributions.manage.reactivateAria', { title: contribution.title })"
-                      color="primary"
-                      prepend-icon="i-mdi:restore"
-                      rounded="lg"
-                      size="small"
-                      variant="tonal"
-                      @click="reactivateContribution(contribution)"
-                    >
-                      {{ t("contributions.manage.reactivate") }}
-                    </v-btn>
-                    <v-btn
-                      v-else
-                      :aria-label="t('contributions.manage.copyAria', { title: contribution.title })"
-                      prepend-icon="i-mdi:content-copy"
-                      rounded="lg"
-                      size="small"
-                      variant="tonal"
-                      @click="copyContribution(contribution)"
-                    >
-                      {{ t("contributions.manage.copy") }}
-                    </v-btn>
-                    <v-btn
-                      v-if="contribution.status === 'available'"
-                      :aria-label="t('contributions.manage.editAria', { title: contribution.title })"
-                      color="info"
-                      prepend-icon="i-mdi:pencil-outline"
-                      rounded="lg"
-                      size="small"
-                      variant="tonal"
-                      @click="openContributionEditor(contribution)"
-                    >
-                      {{ t("contributions.manage.edit") }}
-                    </v-btn>
-                    <v-btn
-                      :aria-label="t('contributions.manage.deleteAria', { title: contribution.title })"
-                      color="error"
-                      prepend-icon="i-mdi:delete-outline"
-                      rounded="lg"
-                      size="small"
-                      variant="tonal"
-                      @click="requestContributionDelete(contribution)"
-                    >
-                      {{ t("common.delete") }}
-                    </v-btn>
+                    <div class="management-action-buttons">
+                      <v-btn
+                        v-if="contribution.status === 'approved'"
+                        :aria-label="t('contributions.manage.reactivateAria', { title: contribution.title })"
+                        color="primary"
+                        prepend-icon="i-mdi:restore"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="reactivateContribution(contribution)"
+                      >
+                        {{ t("contributions.manage.reactivate") }}
+                      </v-btn>
+                      <v-btn
+                        v-else
+                        :aria-label="t('contributions.manage.copyAria', { title: contribution.title })"
+                        prepend-icon="i-mdi:content-copy"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="copyContribution(contribution)"
+                      >
+                        {{ t("contributions.manage.copy") }}
+                      </v-btn>
+                      <v-btn
+                        v-if="canConvertToFocus(contribution)"
+                        :aria-label="t('contributions.manage.convertToFocusAria', { title: contribution.title })"
+                        color="warning"
+                        prepend-icon="i-mdi:target"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="openFocusConversion(contribution)"
+                      >
+                        {{ t("contributions.manage.convertToFocus") }}
+                      </v-btn>
+                      <v-btn
+                        v-if="contribution.status === 'available'"
+                        :aria-label="t('contributions.manage.editAria', { title: contribution.title })"
+                        color="info"
+                        prepend-icon="i-mdi:pencil-outline"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="openContributionEditor(contribution)"
+                      >
+                        {{ t("contributions.manage.edit") }}
+                      </v-btn>
+                      <v-btn
+                        v-if="contribution.status !== 'approved' && isOverdue(contribution.dueDate)"
+                        :aria-label="t('contributions.resolveOverdue.taskAria', { title: contribution.title })"
+                        color="error"
+                        prepend-icon="i-mdi:archive-remove-outline"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="requestOverdueResolution(contribution)"
+                      >
+                        {{ t("contributions.resolveOverdue.action") }}
+                      </v-btn>
+                      <v-btn
+                        :aria-label="t('contributions.manage.deleteAria', { title: contribution.title })"
+                        color="error"
+                        prepend-icon="i-mdi:delete-outline"
+                        rounded="lg"
+                        size="small"
+                        variant="tonal"
+                        @click="requestContributionDelete(contribution)"
+                      >
+                        {{ t("common.delete") }}
+                      </v-btn>
+                    </div>
                   </div>
                 </template>
               </ChildContributionCard>
@@ -720,8 +801,8 @@
 
     <v-dialog v-model="focusDialog" max-width="500">
       <v-card class="pa-5" rounded="xl">
-        <v-card-title class="pa-0 mb-1">{{ t("contributions.focus.formTitle") }}</v-card-title>
-        <v-card-subtitle class="pa-0 mb-4">{{ t("contributions.focus.formDescription") }}</v-card-subtitle>
+        <v-card-title class="pa-0 mb-1">{{ focusDialogTitle }}</v-card-title>
+        <v-card-subtitle class="pa-0 mb-4">{{ focusDialogDescription }}</v-card-subtitle>
         <v-text-field v-model="newFocus.title" :label="t('common.title')" variant="outlined" />
         <v-textarea
           v-model="newFocus.description"
@@ -775,9 +856,9 @@
           variant="outlined"
         />
         <div class="d-flex justify-end ga-2">
-          <v-btn rounded="lg" variant="text" @click="focusDialog = false">{{ t("common.cancel") }}</v-btn>
+          <v-btn rounded="lg" variant="text" @click="closeFocusDialog">{{ t("common.cancel") }}</v-btn>
           <v-btn color="primary" :disabled="!canSaveFocus" rounded="lg" variant="flat" @click="saveFocus">
-            {{ t("common.add") }}
+            {{ focusSubmitLabel }}
           </v-btn>
         </div>
       </v-card>
@@ -869,6 +950,31 @@
           <v-btn rounded="lg" variant="text" @click="promotionToDelete = undefined">{{ t("common.cancel") }}</v-btn>
           <v-btn color="error" rounded="lg" variant="flat" @click="confirmPromotionDelete">
             {{ t("common.delete") }}
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog
+      :model-value="Boolean(overdueResolutionTarget)"
+      max-width="410"
+      @update:model-value="overdueResolutionTarget = undefined"
+    >
+      <v-card v-if="overdueResolutionTarget" class="pa-5" rounded="xl">
+        <v-avatar class="mb-3" color="error" size="52" variant="tonal">
+          <v-icon icon="i-mdi:archive-remove-outline" />
+        </v-avatar>
+        <v-card-title class="pa-0">{{ t("contributions.resolveOverdue.title") }}</v-card-title>
+        <v-card-subtitle class="pa-0 mt-1 mb-4">{{ overdueResolutionTarget.title }}</v-card-subtitle>
+        <v-alert class="mb-4" color="warning" density="compact" variant="tonal">
+          {{ overdueResolutionWarning }}
+        </v-alert>
+        <div class="d-flex justify-end ga-2">
+          <v-btn rounded="lg" variant="text" @click="overdueResolutionTarget = undefined">
+            {{ t("common.cancel") }}
+          </v-btn>
+          <v-btn color="error" rounded="lg" variant="flat" @click="confirmOverdueResolution">
+            {{ t("contributions.resolveOverdue.confirm") }}
           </v-btn>
         </div>
       </v-card>
@@ -992,6 +1098,7 @@ import { useI18n } from "vue-i18n";
 import { resolveFamilyMemberAvatarAppearance } from "@/domain/avatar";
 import type { AvatarAppearance } from "@/domain/avatar";
 import { dueDateParts } from "@/domain/contributions/due-date";
+import { calendarDateInTimeZone } from "@/domain/shared/zoned-calendar";
 import type { Contribution, FocusGoal, FocusPeriod, NewFocusGoal } from "@/domain/contributions/types";
 import type { ContributionId, FamilyMemberId } from "@/domain/shared/identifiers";
 import { isSchabiContributionId } from "@/domain/contributions/source";
@@ -1071,10 +1178,12 @@ const { locale, t } = useI18n();
 const focusDialog = ref(false);
 const preparationDialog = ref(false);
 const selectedFocusId = ref<ContributionId>();
+const overdueResolutionTarget = ref<{ id: ContributionId; title: string; isFocus: boolean }>();
 const preparationDates = ref([""]);
 const preparationMinutes = ref(30);
 const preparationReward = ref(1);
 const newFocus = ref<NewFocusGoal>(createEmptyFocus());
+const contributionToConvert = ref<Contribution>();
 const calendarExpanded = ref(true);
 const selectedCalendarContribution = ref<Contribution>();
 const selectedCalendarDueLabel = computed(() => {
@@ -1118,7 +1227,17 @@ const visibleFocusGoals = computed(() =>
     return matchesViewer && matchesPerson && matchesCategory;
   }),
 );
+const openFocusGoals = computed(() => visibleFocusGoals.value.filter((focus) => !focus.completed));
+const completedFocusGoals = computed(() => visibleFocusGoals.value.filter((focus) => focus.completed));
 const selectedFocus = computed(() => store.focusGoals.find((focus) => focus.id === selectedFocusId.value));
+const today = computed(() => calendarDateInTimeZone(new Date(store.currentTimeMilliseconds), store.familyTimeZone));
+const overdueResolutionWarning = computed(() =>
+  t(
+    overdueResolutionTarget.value?.isFocus
+      ? "contributions.resolveOverdue.focusWarning"
+      : "contributions.resolveOverdue.taskWarning",
+  ),
+);
 const focusPeriodOptions = computed(() => [
   { title: t("contributions.focus.periodDate"), value: "date" },
   { title: t("contributions.focus.periodWeekly"), value: "weekly" },
@@ -1131,6 +1250,13 @@ const canSaveFocus = computed(
     newFocus.value.startDate.length > 0 &&
     newFocus.value.endDate >= newFocus.value.startDate &&
     newFocus.value.completionBonus >= 0,
+);
+const focusDialogTitle = computed(() =>
+  t(contributionToConvert.value ? "contributions.focus.convertTitle" : "contributions.focus.formTitle"),
+);
+const focusSubmitLabel = computed(() => t(contributionToConvert.value ? "common.save" : "common.add"));
+const focusDialogDescription = computed(() =>
+  t(contributionToConvert.value ? "contributions.focus.convertDescription" : "contributions.focus.formDescription"),
 );
 const canSavePreparations = computed(
   () =>
@@ -1202,8 +1328,49 @@ async function saveFocus() {
     return;
   }
 
-  await store.addFocus({ ...newFocus.value });
+  if (contributionToConvert.value) {
+    await store.convertContributionToFocus(contributionToConvert.value.id, { ...newFocus.value });
+  } else {
+    await store.addFocus({ ...newFocus.value });
+  }
+
+  closeFocusDialog();
+}
+function openFocusDialog() {
+  contributionToConvert.value = undefined;
+  newFocus.value = createEmptyFocus();
+  focusDialog.value = true;
+}
+function openFocusConversion(contribution: Contribution) {
+  if (!canConvertToFocus(contribution) || !contribution.assigneeId) {
+    return;
+  }
+
+  const today = localIsoDate(new Date());
+  contributionToConvert.value = contribution;
+  newFocus.value = {
+    ...createEmptyFocus(),
+    assigneeId: contribution.assigneeId,
+    description: contribution.description,
+    endDate: contribution.dueDate && contribution.dueDate >= today ? contribution.dueDate : today,
+    icon: contribution.icon,
+    startDate: today,
+    title: contribution.title,
+  };
+  focusDialog.value = true;
+}
+function canConvertToFocus(contribution: Contribution): boolean {
+  return (
+    contribution.status === "available" &&
+    Boolean(
+      contribution.assigneeId &&
+      store.members.some((member) => member.id === contribution.assigneeId && member.role === "child"),
+    )
+  );
+}
+function closeFocusDialog() {
   focusDialog.value = false;
+  contributionToConvert.value = undefined;
   newFocus.value = createEmptyFocus();
 }
 function openPreparationDialog(focusId: ContributionId) {
@@ -1225,6 +1392,26 @@ async function savePreparations() {
   });
   preparationDialog.value = false;
 }
+function isOverdue(dueDate?: string): boolean {
+  return Boolean(dueDate && dueDate < today.value);
+}
+function requestOverdueResolution(item: Contribution | FocusGoal) {
+  overdueResolutionTarget.value = {
+    id: item.id,
+    title: item.title,
+    isFocus: "endDate" in item,
+  };
+}
+async function confirmOverdueResolution() {
+  const target = overdueResolutionTarget.value;
+
+  if (!target) {
+    return;
+  }
+
+  await store.resolveOverdueContribution(target.id);
+  overdueResolutionTarget.value = undefined;
+}
 function localIsoDate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -1235,7 +1422,6 @@ function localIsoDate(date: Date): string {
 const calendarTasks = computed(() =>
   localizedContributions.value.filter(
     (contribution) =>
-      contribution.status !== "approved" &&
       (filter.value === "all" || contribution.category === filter.value) &&
       (personFilter.value === "all" || contribution.assigneeId === personFilter.value),
   ),
@@ -1593,6 +1779,15 @@ function toggleEmptyStateFilter() {
 .calendar-task--focus-preparation {
   border-block: 1px dashed color-mix(in srgb, var(--calendar-task-color) 55%, transparent);
   border-inline-end: 1px dashed color-mix(in srgb, var(--calendar-task-color) 55%, transparent);
+}
+
+.calendar-task--completed {
+  background: var(--lad-gradient-success);
+  opacity: 0.82;
+}
+
+.calendar-task--completed .calendar-task__title {
+  text-decoration: line-through;
 }
 
 .calendar-task__copy {

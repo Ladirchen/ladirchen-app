@@ -424,6 +424,9 @@ namespace LadirchenApp.Webhost.Infrastructure.Persistence.Migrations
                     b.Property<bool>("FocusBonusPaid")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("FocusCompleted")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("FocusCompletionBonus")
                         .HasColumnType("numeric");
 
@@ -702,6 +705,10 @@ namespace LadirchenApp.Webhost.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("SourceKind")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SourceTitle")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.HasKey("FamilyId", "EntryId");
 
@@ -1101,6 +1108,12 @@ namespace LadirchenApp.Webhost.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("FamilyId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("FocusAchievementsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<decimal>("PerfectRatingBonusPercent")
                         .HasColumnType("numeric");

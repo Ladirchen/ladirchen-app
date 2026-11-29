@@ -12,9 +12,11 @@ import type {
   ContributionsApproveCommandRequest,
   ContributionsAssignCommandRequest,
   ContributionsClaimCommandRequest,
+  ContributionsConvertToFocusCommandRequest,
   ContributionsCopyCommandRequest,
   ContributionsReactivateCommandRequest,
   ContributionsDeleteCommandRequest,
+  ContributionsResolveOverdueCommandRequest,
   ContributionsDeletePromotionCommandRequest,
   ContributionsReturnCommandRequest,
   ContributionsSetPartnersCommandRequest,
@@ -88,9 +90,11 @@ interface GeneratedFamilyCommandRequestMap {
   readonly "contributions.approve": ContributionsApproveCommandRequest;
   readonly "contributions.assign": ContributionsAssignCommandRequest;
   readonly "contributions.claim": ContributionsClaimCommandRequest;
+  readonly "contributions.convert-to-focus": ContributionsConvertToFocusCommandRequest;
   readonly "contributions.copy": ContributionsCopyCommandRequest;
   readonly "contributions.reactivate": ContributionsReactivateCommandRequest;
   readonly "contributions.delete": ContributionsDeleteCommandRequest;
+  readonly "contributions.resolve-overdue": ContributionsResolveOverdueCommandRequest;
   readonly "contributions.delete-promotion": ContributionsDeletePromotionCommandRequest;
   readonly "contributions.return": ContributionsReturnCommandRequest;
   readonly "contributions.set-partners": ContributionsSetPartnersCommandRequest;

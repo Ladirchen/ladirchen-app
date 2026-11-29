@@ -90,9 +90,24 @@ export interface FocusGoal {
   assigneeId: FamilyMemberId;
   completionBonus: number;
   bonusPaid: boolean;
+  completed: boolean;
   progressPercent: number;
   remainingPercent: number;
   preparationContributionIds: ContributionId[];
+}
+
+export interface FocusAchievement {
+  id: ContributionId;
+  childId: FamilyMemberId;
+  title: string;
+  description: string;
+  icon: string;
+  startDate: string;
+  endDate: string;
+  achievedAt: string;
+  preparationCount: number;
+  earnedLadirchen: number;
+  earnedEnergy: number;
 }
 
 export interface NewFocusGoal {

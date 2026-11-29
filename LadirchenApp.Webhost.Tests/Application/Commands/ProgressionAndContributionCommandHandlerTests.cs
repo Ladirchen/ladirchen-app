@@ -350,6 +350,13 @@ public sealed class ProgressionAndContributionCommandHandlerTests
       reward = 2,
     });
 
+    var preparations = store.RequiredEconomy().Contributions
+      .Where(item => item.Id.Value is "english-test-1" or "english-test-2")
+      .ToArray();
+    await Assert.That(preparations).Count().IsEqualTo(2);
+    await Assert.That(preparations.Select(item => item.AssigneeId))
+      .IsEquivalentTo(new FamilyMemberId?[] { _childId, _childId });
+
     foreach (var id in new[] { "english-test-1", "english-test-2" })
     {
       await ExecuteAsync(handler, _childId, "contributions.submit", new
@@ -363,7 +370,7 @@ public sealed class ProgressionAndContributionCommandHandlerTests
       id = "english-test-1",
       stars = 4,
     });
-    await ExecuteAsync(handler, _guardianId, "contributions.approve", new
+    var result = await ExecuteAsync(handler, _guardianId, "contributions.approve", new
     {
       id = "english-test-2",
       stars = 5,
@@ -374,8 +381,306 @@ public sealed class ProgressionAndContributionCommandHandlerTests
       .Single(item => item.ContributionId.Value == "english-test");
     await Assert.That(focusPresentation.IsFocus).IsTrue();
     await Assert.That(focusPresentation.FocusBonusPaid).IsTrue();
+    await Assert.That(focusPresentation.FocusCompleted).IsTrue();
+    var achievement = store.EconomyPresentation.FocusAchievements
+      .Single(item => item.FocusId.Value == "english-test");
+    await Assert.That(achievement.ChildId).IsEqualTo(_childId);
+    await Assert.That(achievement.PreparationCount).IsEqualTo(2);
+    await Assert.That(achievement.EarnedLadirchen).IsEqualTo(5);
+    await Assert.That(achievement.EarnedEnergy).IsEqualTo(0);
     await Assert.That(economy.Ledger.Count(item => item.Reason.Contains("5-Sterne-Abschlussbonus")))
       .IsEqualTo(1);
+    var completionNotification = result.UserNotifications
+      .Single(item => item.Tag == "focus-completed-english-test");
+    await Assert.That(completionNotification.RecipientId).IsEqualTo(_childId);
+    await Assert.That(completionNotification.TitleDe).IsEqualTo("Pokal gewonnen");
+    await Assert.That(completionNotification.Url).IsEqualTo("/app?achievement=english-test");
+  }
+
+  [Test]
+  public async Task CompletingFocusPreparationsClosesTheGoalAndNotifiesTheChildWithoutABonus()
+  {
+    var store = CreateStore();
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus", new
+    {
+      id = "reading-goal",
+      title = "Read a chapter",
+      description = "Read every day",
+      icon = "📖",
+      period = "weekly",
+      startDate = "2026-10-12",
+      endDate = "2026-10-18",
+      assigneeId = _childId.Value,
+      completionBonus = 0,
+    });
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus-preparations", new
+    {
+      focusId = "reading-goal",
+      ids = new[] { "reading-goal-1" },
+      dates = new[] { "2026-10-12" },
+      minutes = 20,
+      reward = 1,
+    });
+    await ExecuteAsync(handler, _childId, "contributions.submit", new
+    {
+      id = "reading-goal-1",
+    });
+    var result = await ExecuteAsync(handler, _guardianId, "contributions.approve", new
+    {
+      id = "reading-goal-1",
+      stars = 4,
+    });
+
+    var focusPresentation = store.EconomyPresentation.Contributions
+      .Single(item => item.ContributionId.Value == "reading-goal");
+    await Assert.That(focusPresentation.FocusCompleted).IsTrue();
+    await Assert.That(focusPresentation.FocusBonusPaid).IsFalse();
+    await Assert.That(store.RequiredEconomy().Ledger.Any(
+      item => item.Reason.Contains("5-Sterne-Abschlussbonus")
+    )).IsFalse();
+    var completionNotification = result.UserNotifications
+      .Single(item => item.Tag == "focus-completed-reading-goal");
+    await Assert.That(completionNotification.RecipientId).IsEqualTo(_childId);
+    await Assert.That(completionNotification.BodyDe).Contains("Pokal gewonnen");
+  }
+
+  [Test]
+  public async Task AdministratorCanResolveACompletedFocusBeforeItsDeadlineWithoutAnotherPayment()
+  {
+    var store = CreateStore();
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus", new
+    {
+      id = "completed-focus",
+      title = "Completed focus",
+      description = "Finished ahead of time",
+      icon = "🎯",
+      period = "weekly",
+      startDate = "2026-10-12",
+      endDate = "2026-10-18",
+      assigneeId = _childId.Value,
+      completionBonus = 0,
+    });
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus-preparations", new
+    {
+      focusId = "completed-focus",
+      ids = new[] { "completed-focus-preparation" },
+      dates = new[] { "2026-10-12" },
+      minutes = 20,
+      reward = 1,
+    });
+    await ExecuteAsync(handler, _childId, "contributions.submit", new
+    {
+      id = "completed-focus-preparation",
+    });
+    await ExecuteAsync(handler, _guardianId, "contributions.approve", new
+    {
+      id = "completed-focus-preparation",
+      stars = 4,
+    });
+    var ledgerCountBeforeResolution = store.RequiredEconomy().Ledger.Count;
+    var balanceBeforeResolution = store.RequiredEconomy().WalletFor(_childId).Balance;
+
+    await ExecuteAsync(handler, _guardianId, "contributions.resolve-overdue", new
+    {
+      id = "completed-focus",
+    });
+
+    var economy = store.RequiredEconomy();
+    await Assert.That(economy.Contributions.Select(item => item.Id.Value))
+      .IsEquivalentTo(["completed-focus-preparation"]);
+    await Assert.That(economy.Contributions.Single().Status).IsEqualTo(ContributionStatus.Approved);
+    await Assert.That(economy.Ledger.Count).IsEqualTo(ledgerCountBeforeResolution);
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(balanceBeforeResolution);
+    await Assert.That(store.EconomyPresentation.FocusAchievements.Select(item => item.FocusId.Value))
+      .IsEquivalentTo(["completed-focus"]);
+  }
+
+  [Test]
+  public async Task AvailableTaskCanBeConvertedToAFocusGoalWithoutChangingItsIdentity()
+  {
+    var store = CreateStore(Contribution("math-homework", ContributionKind.School, _childId));
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.convert-to-focus", new
+    {
+      id = "math-homework",
+      title = "Prepare for math test",
+      description = "Repeat fractions",
+      icon = "🎯",
+      period = "weekly",
+      startDate = "2026-10-12",
+      endDate = "2026-10-18",
+      assigneeId = _childId.Value,
+      completionBonus = 5,
+    });
+
+    var contribution = store.RequiredEconomy().Contributions.Single();
+    var presentation = store.EconomyPresentation.Contributions.Single();
+    await Assert.That(contribution.Id.Value).IsEqualTo("math-homework");
+    await Assert.That(contribution.Title).IsEqualTo("Prepare for math test");
+    await Assert.That(contribution.Kind).IsEqualTo(ContributionKind.Extra);
+    await Assert.That(contribution.Reward.Value).IsEqualTo(0);
+    await Assert.That(contribution.Energy.Value).IsEqualTo(0);
+    await Assert.That(contribution.AssigneeId).IsEqualTo(_childId);
+    await Assert.That(presentation.IsFocus).IsTrue();
+    await Assert.That(presentation.FocusPeriod).IsEqualTo("weekly");
+    await Assert.That(presentation.FocusStartDate).IsEqualTo(new DateOnly(2026, 10, 12));
+    await Assert.That(presentation.FocusEndDate).IsEqualTo(new DateOnly(2026, 10, 18));
+    await Assert.That(presentation.FocusCompletionBonus).IsEqualTo(5);
+  }
+
+  [Test]
+  public async Task PendingTaskCannotBeConvertedToAFocusGoal()
+  {
+    var pending = new ContributionSeed(
+      new ContributionId("submitted-homework"),
+      ContributionKind.School,
+      _childId,
+      [],
+      ContributionStatus.Pending,
+      null,
+      null,
+      null
+    );
+    var store = CreateStore(pending);
+    var handler = store.CreateCommandHandler();
+
+    await Assert.That(async () =>
+      await ExecuteAsync(handler, _guardianId, "contributions.convert-to-focus", new
+      {
+        id = "submitted-homework",
+        title = "Submitted homework",
+        description = "Already submitted",
+        icon = "🎯",
+        period = "date",
+        startDate = "2026-10-12",
+        endDate = "2026-10-12",
+        assigneeId = _childId.Value,
+        completionBonus = 0,
+      })
+    ).Throws<FamilyCommandException>();
+
+    await Assert.That(store.RequiredEconomy().Contributions.Single().Status)
+      .IsEqualTo(ContributionStatus.Pending);
+    await Assert.That(store.EconomyPresentation.Contributions.Single().IsFocus).IsFalse();
+  }
+
+  [Test]
+  public async Task AdministratorCanResolveAnOverdueTaskWithoutPayingAReward()
+  {
+    var store = CreateStore();
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.add", new
+    {
+      id = "overdue-task",
+      title = "Overdue task",
+      description = "This task is no longer needed.",
+      icon = "🧹",
+      category = "Grundbeitrag",
+      kind = "basic",
+      reward = 10,
+      energy = 25,
+      assigneeId = _childId.Value,
+      dueDate = "2026-10-11",
+      recurrence = "none",
+    });
+
+    await ExecuteAsync(handler, _guardianId, "contributions.resolve-overdue", new
+    {
+      id = "overdue-task",
+    });
+
+    var economy = store.RequiredEconomy();
+    await Assert.That(economy.Contributions).IsEmpty();
+    await Assert.That(store.EconomyPresentation.Contributions).IsEmpty();
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(0);
+    await Assert.That(economy.Ledger).IsEmpty();
+  }
+
+  [Test]
+  public async Task ResolvingAnOverdueFocusRemovesOpenPreparationsWithoutAnotherPayment()
+  {
+    var store = CreateStore();
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus", new
+    {
+      id = "overdue-focus",
+      title = "Overdue focus",
+      description = "The deadline has passed.",
+      icon = "🎯",
+      period = "date",
+      startDate = "2026-10-10",
+      endDate = "2026-10-11",
+      assigneeId = _childId.Value,
+      completionBonus = 5,
+    });
+    await ExecuteAsync(handler, _guardianId, "contributions.add-focus-preparations", new
+    {
+      focusId = "overdue-focus",
+      ids = new[] { "completed-preparation", "open-preparation" },
+      dates = new[] { "2026-10-10", "2026-10-11" },
+      minutes = 30,
+      reward = 2,
+    });
+    await ExecuteAsync(handler, _childId, "contributions.submit", new
+    {
+      id = "completed-preparation",
+    });
+    await ExecuteAsync(handler, _guardianId, "contributions.approve", new
+    {
+      id = "completed-preparation",
+      stars = 4,
+    });
+    var ledgerCountBeforeResolution = store.RequiredEconomy().Ledger.Count;
+    var balanceBeforeResolution = store.RequiredEconomy().WalletFor(_childId).Balance;
+
+    await ExecuteAsync(handler, _guardianId, "contributions.resolve-overdue", new
+    {
+      id = "overdue-focus",
+    });
+
+    var economy = store.RequiredEconomy();
+    await Assert.That(economy.Contributions.Select(item => item.Id.Value))
+      .IsEquivalentTo(["completed-preparation"]);
+    await Assert.That(economy.Contributions.Single().Status).IsEqualTo(ContributionStatus.Approved);
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(balanceBeforeResolution);
+    await Assert.That(economy.Ledger.Count).IsEqualTo(ledgerCountBeforeResolution);
+  }
+
+  [Test]
+  public async Task CurrentWorkCannotBeResolvedAsOverdue()
+  {
+    var store = CreateStore();
+    var handler = store.CreateCommandHandler();
+
+    await ExecuteAsync(handler, _guardianId, "contributions.add", new
+    {
+      id = "current-task",
+      title = "Current task",
+      description = "This task is still current.",
+      icon = "📌",
+      category = "Schule",
+      kind = "school",
+      reward = 10,
+      energy = 25,
+      assigneeId = _childId.Value,
+      dueDate = "2026-10-12",
+      recurrence = "none",
+    });
+
+    await Assert.That(async () =>
+      await ExecuteAsync(handler, _guardianId, "contributions.resolve-overdue", new
+      {
+        id = "current-task",
+      })
+    ).Throws<FamilyCommandException>();
+    await Assert.That(store.RequiredEconomy().Contributions).HasSingleItem();
   }
 
   private static TestTypedAggregateStore CreateStore(params ContributionSeed[] contributions)

@@ -1488,6 +1488,10 @@ export interface AddFocusPreparationsPayload {
   reward: number;
 }
 
+export interface ContributionsConvertToFocusCommandRequest extends ExecuteFamilyCommandRequest {
+  payload: AddFocusPayload;
+}
+
 export interface ContributionsCopyCommandRequest extends ExecuteFamilyCommandRequest {
   payload: CopyContributionPayload;
 }
@@ -1536,6 +1540,10 @@ export interface ContributionsClaimCommandRequest extends ExecuteFamilyCommandRe
 }
 
 export interface ContributionsDeleteCommandRequest extends ExecuteFamilyCommandRequest {
+  payload: IdFamilyCommandPayload;
+}
+
+export interface ContributionsResolveOverdueCommandRequest extends ExecuteFamilyCommandRequest {
   payload: IdFamilyCommandPayload;
 }
 
@@ -2054,8 +2062,11 @@ export interface ContributionsReadModelState {
   currentWeekEarnedByMember: { [key: string]: number };
   perfectRatingBonusPercent?: number | null;
   promotions: ContributionPromotionReadModelItem[];
-  todayEarnedByMember?: { [key: string]: number } | null;
-  focusGoals?: FocusGoalReadModelItem[] | null;
+  todayEarnedByMember: { [key: string]: number };
+  focusGoals: FocusGoalReadModelItem[];
+  focusAchievements: FocusAchievementReadModelItem[];
+  totalEarnedByMember: { [key: string]: number };
+  totalApprovedContributionCountByMember: { [key: string]: number };
 }
 
 export interface ContributionReadModelItem {
@@ -2113,9 +2124,24 @@ export interface FocusGoalReadModelItem {
   assigneeId: string;
   completionBonus: number;
   bonusPaid: boolean;
+  completed: boolean;
   progressPercent: number;
   remainingPercent: number;
   preparationContributionIds: string[];
+}
+
+export interface FocusAchievementReadModelItem {
+  id: string;
+  childId: string;
+  title: string;
+  description: string;
+  icon: string;
+  startDate: string;
+  endDate: string;
+  achievedAt: string;
+  preparationCount: number;
+  earnedLadirchen: number;
+  earnedEnergy: number;
 }
 
 export interface FamilyProfileReadModelResponse {
@@ -2429,6 +2455,8 @@ export interface SavingsReadModelResponse {
 }
 
 export interface SavingsReadModelState {
+  accountStatement: AccountStatementReadModelItem[];
+  accountStatementMemberIds: string[];
   availableBalances: { [key: string]: number };
   balances: { [key: string]: number };
   behaviorStatuses: { [key: string]: ChildBehaviorStatusReadModel };
@@ -2440,6 +2468,19 @@ export interface SavingsReadModelState {
   settledInterestPeriods: string[];
   sharedSavedBalances: { [key: string]: number };
   vouchers: SavingsVoucherReadModel[];
+}
+
+export interface AccountStatementReadModelItem {
+  id: string;
+  memberId: string;
+  occurredAtUtc: string;
+  amount: number;
+  balanceChange: number;
+  resultingBalance: number;
+  direction: string;
+  transactionType: string;
+  sourceTitle?: string | null;
+  counterpartyMemberId?: string | null;
 }
 
 export interface ChildBehaviorStatusReadModel {

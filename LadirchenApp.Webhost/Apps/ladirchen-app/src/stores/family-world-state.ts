@@ -11,6 +11,7 @@ import type { FamilyMember, FamilyPet, SubscriptionTier, ViewerRole } from "@/do
 import { DEFAULT_FAMILY_TIME_ZONE } from "@/domain/family/time-zone";
 import type {
   BehaviorNotice,
+  AccountStatementEntry,
   ChildBehaviorStatus,
   FamilyCurrency,
   GuardianGift,
@@ -18,7 +19,7 @@ import type {
 } from "@/domain/savings/types";
 import type { ContributionId, FamilyMemberId } from "@/domain/shared/identifiers";
 import type { TranslationKey } from "@/locales/translation-keys";
-import type { FocusGoal } from "@/domain/contributions/types";
+import type { FocusAchievement, FocusGoal } from "@/domain/contributions/types";
 import type { FamilyWorldInitialData } from "@/application/ports/family-world-initial-data";
 import type { MemberProgression } from "@/application/contracts/family-progression-contract";
 import type { HouseCatalogState } from "@/application/contracts/home-customization-contract";
@@ -72,6 +73,8 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
   const pendingGuardianGifts: GuardianGift[] = [];
   const behaviorStatuses: Partial<Record<FamilyMemberId, ChildBehaviorStatus>> = {};
   const pendingBehaviorNotices: BehaviorNotice[] = [];
+  const accountStatement: AccountStatementEntry[] = [];
+  const accountStatementMemberIds: FamilyMemberId[] = [];
   const behaviorNoticeRevealInProgress = false;
   const behaviorNoticeAnimation: {
     visible: boolean;
@@ -95,6 +98,8 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
   const todayEarnedByMember: Partial<Record<FamilyMemberId, number>> = {};
   const currentWeekEarnedByMember: Partial<Record<FamilyMemberId, number>> = {};
   const currentWeekApprovedContributionCountByMember: Partial<Record<FamilyMemberId, number>> = {};
+  const totalApprovedContributionCountByMember: Partial<Record<FamilyMemberId, number>> = {};
+  const totalEarnedByMember: Partial<Record<FamilyMemberId, number>> = {};
   const avatarCatalog = initialStateValue<Readonly<Record<ViewerRole, AvatarProfileCatalog>> | undefined>(undefined);
   const houseAtmosphere = initialStateValue<HouseAtmosphere>("cloudy");
   const houseVisualLevel = initialStateValue<HouseEnergyVisualLevel>(1);
@@ -116,6 +121,7 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
   };
 
   return {
+    accountStatementOpen: false,
     currentTimeMilliseconds: Date.now(),
     isAuthenticated: false,
     sessionRestorationFailed: false,
@@ -131,6 +137,8 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
     todayEarnedByMember,
     currentWeekEarnedByMember,
     currentWeekApprovedContributionCountByMember,
+    totalApprovedContributionCountByMember,
+    totalEarnedByMember,
     familyCurrencyCode,
     familyTimeZone: DEFAULT_FAMILY_TIME_ZONE,
     ladirchenPerCurrencyUnit: 1,
@@ -151,6 +159,8 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
     pendingGuardianGifts,
     behaviorStatuses,
     pendingBehaviorNotices,
+    accountStatement,
+    accountStatementMemberIds,
     behaviorNoticeRevealInProgress,
     behaviorNoticeAnimation,
     savingsVouchers,
@@ -176,6 +186,7 @@ export function createFamilyWorldState(initialData: FamilyWorldInitialData) {
     pets: normalizeFamilyPets(initialData.pets),
     contributions: initialData.contributions,
     focusGoals: [] as FocusGoal[],
+    focusAchievements: [] as FocusAchievement[],
     goals: initialData.goals,
     accessories: initialData.accessories,
     promotions: initialData.promotions,
