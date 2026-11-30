@@ -2143,12 +2143,15 @@ function toggleEmptyStateFilter() {
 .management-actions {
   width: 100%;
   --uno: d-grid align-center;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto;
   gap: 8px;
 }
 
 .management-action-buttons {
-  --uno: d-flex align-center flex-wrap justify-end;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   gap: 6px;
 }
 
