@@ -51,6 +51,7 @@
 
     <div class="page-padding pt-5">
       <FocusAchievementCollection
+        v-if="store.viewerRole === 'child'"
         :achievements="activeChildAchievements"
         :child-id="store.activeChildId"
         :current-time-milliseconds="store.currentTimeMilliseconds"
@@ -132,84 +133,23 @@
           </div>
           <div class="management-actions">
             <v-btn
-              color="primary"
-              prepend-icon="i-mdi:plus"
-              rounded="lg"
-              size="small"
-              to="/app/contributions?new=1"
-              variant="flat"
-            >
-              {{ t("world.management.contribution") }}
-            </v-btn>
-            <v-btn
-              color="warning"
-              prepend-icon="i-mdi:rocket-launch-outline"
-              rounded="lg"
-              size="small"
-              to="/app/contributions?promotion=1"
-              variant="tonal"
-            >
-              {{ t("world.management.promotion") }}
-            </v-btn>
-            <v-btn
-              color="info"
-              prepend-icon="i-mdi:target"
-              rounded="lg"
-              size="small"
-              to="/app/wishes?new=1"
-              variant="tonal"
-            >
-              {{ t("world.management.childGoal") }}
-            </v-btn>
-            <v-btn
-              color="info"
-              prepend-icon="i-mdi:account-group-outline"
-              rounded="lg"
-              size="small"
-              to="/app/wishes?family=1"
-              variant="tonal"
-            >
-              {{ t("world.management.familyGoal") }}
-            </v-btn>
-            <v-btn
-              color="warning"
               prepend-icon="i-mdi:gift-outline"
               rounded="lg"
               size="small"
-              to="/app/shop?new=1"
-              variant="tonal"
-            >
-              {{ t("world.management.reward") }}
-            </v-btn>
-            <v-btn
-              color="secondary"
-              prepend-icon="i-mdi:hand-coin-outline"
-              rounded="lg"
-              size="small"
-              variant="tonal"
-              @click="openGiftDialog"
+              variant="flat"
+              @click="openGiftDialog('give')"
             >
               {{ t("world.management.gift") }}
             </v-btn>
             <v-btn
-              color="primary"
-              prepend-icon="i-mdi:account-cog-outline"
+              color="warning"
+              prepend-icon="i-mdi:minus-circle-outline"
               rounded="lg"
               size="small"
               variant="tonal"
-              @click="store.openFamilySetup"
+              @click="openGiftDialog('deduct')"
             >
-              {{ t("world.management.family") }}
-            </v-btn>
-            <v-btn
-              color="success"
-              prepend-icon="i-mdi:piggy-bank-outline"
-              rounded="lg"
-              size="small"
-              variant="tonal"
-              @click="store.piggyBankOpen = true"
-            >
-              {{ t("world.management.money") }}
+              {{ t("world.gift.submitDeduction") }}
             </v-btn>
           </div>
         </BrandedCard>
@@ -690,8 +630,8 @@ function promotionFor(contributionId: ContributionId) {
     (promotion) => promotion.contributionId === contributionId && promotion.available,
   );
 }
-function openGiftDialog() {
-  Object.assign(gift, { childId: store.activeChildId, amount: 20, mode: "give", reason: "" });
+function openGiftDialog(mode: "give" | "deduct") {
+  Object.assign(gift, { childId: store.activeChildId, amount: 20, mode, reason: "" });
   giftDialogOpen.value = true;
 }
 function behaviorLevelFor(childId: FamilyMemberId): BehaviorLightLevel {
@@ -743,6 +683,7 @@ async function submitGiftAdjustment() {
   } else {
     await store.giftLadirchenToChild(gift.childId, gift.amount, gift.reason);
   }
+
   giftDialogOpen.value = false;
 }
 </script>

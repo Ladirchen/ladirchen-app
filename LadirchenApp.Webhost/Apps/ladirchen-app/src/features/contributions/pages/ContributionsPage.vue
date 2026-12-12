@@ -1,16 +1,5 @@
 <template>
   <div class="page page-padding contributions-page">
-    <v-alert
-      v-if="store.permissions.canManageContent || store.permissions.canManageChildTasks"
-      class="guardian-context mb-5"
-      color="info"
-      density="compact"
-      icon="i-mdi:shield-account-outline"
-      variant="tonal"
-    >
-      {{ t("contributions.guardianContext") }}
-    </v-alert>
-
     <ContributionFilterPanel
       v-if="store.viewerRole !== 'child'"
       v-model:kind="filter"
@@ -1797,10 +1786,6 @@ function toggleEmptyStateFilter() {
 .management-member-filter {
   max-width: 28rem;
   margin-inline: rem(17);
-}
-
-.guardian-context {
-  border: 1px solid color-mix(in srgb, var(--lad-color-info) 20%, transparent);
 }
 
 .review-card,
