@@ -45,16 +45,21 @@ const navigationItems = computed<NavigationItem[]>(() => [
   { to: "/app/family", icon: "family", label: t("navigation.family.label"), tip: t("navigation.family.tip") },
 ]);
 const navigation = computed(() => {
+  const roleVisibleItems =
+    store.viewerRole === "child"
+      ? navigationItems.value.filter((item) => item.to !== "/app/family")
+      : navigationItems.value;
+
   if (store.signedInMember?.guardianAccess === "external") {
-    return navigationItems.value.filter((item) =>
+    return roleVisibleItems.filter((item) =>
       ["/app/contributions", "/app/goals", "/app/wishes", "/app/shop"].includes(item.to),
     );
   }
 
   if (store.viewerRole === "guardian" && !store.permissions.canManageContent) {
-    return navigationItems.value.filter((item) => !["/app/contributions", "/app/shop"].includes(item.to));
+    return roleVisibleItems.filter((item) => !["/app/contributions", "/app/shop"].includes(item.to));
   }
 
-  return navigationItems.value;
+  return roleVisibleItems;
 });
 </script>
