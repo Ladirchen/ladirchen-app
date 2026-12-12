@@ -532,6 +532,7 @@ internal static class FamilyReadModelResponseMapper
       .Where(request => request.Status == RedemptionStatus.Approved)
       .Where(request => request.DurationMinutes is not null && request.TimerRemainingSeconds is not null)
       .Where(request => request.TimerCancelledAt is null)
+      .Where(request => request.RemainingSeconds(source.Now) > 0)
       .Where(request => source.MayManageShop || request.RequesterId == source.ViewerId)
       .Where(request => source.Economy.ShopRewards.Any(reward => reward.Id == request.RewardId))
       .Select(request =>

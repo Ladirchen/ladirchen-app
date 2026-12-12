@@ -106,6 +106,21 @@ export const savingsActions = {
       () => this.notify("notifications.goals.specialGifted", { amount: Math.round(amount), name }),
     );
   },
+  async deductLadirchenFromChild(
+    this: FamilyWorldStoreContext,
+    childId: FamilyMemberId,
+    amount: number,
+    reason: string,
+  ) {
+    const name = this.members.find((member) => member.id === childId)?.name ?? "";
+    await executeBackendFamilyCommand(
+      this,
+      "savings.direct-deduction",
+      { amount, childId, reason },
+      "notifications.save.savings",
+      () => this.notify("notifications.goals.directDeducted", { amount: Math.round(amount), name }),
+    );
+  },
   async issueBehaviorWarning(
     this: FamilyWorldStoreContext,
     childId: FamilyMemberId,

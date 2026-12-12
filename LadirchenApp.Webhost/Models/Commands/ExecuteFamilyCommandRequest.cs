@@ -68,6 +68,7 @@ namespace LadirchenApp.Webhost.Models.Commands;
 [JsonDerivedType(typeof(SavingsConsumeGuardianGiftCommandRequest), "savings.consume-guardian-gift")]
 [JsonDerivedType(typeof(SavingsConvertVoucherCommandRequest), "savings.convert-voucher")]
 [JsonDerivedType(typeof(SavingsDepositCommandRequest), "savings.deposit")]
+[JsonDerivedType(typeof(SavingsDirectDeductionCommandRequest), "savings.direct-deduction")]
 [JsonDerivedType(typeof(SavingsDissolveGoalCommandRequest), "savings.dissolve-goal")]
 [JsonDerivedType(typeof(SavingsGiftToGoalCommandRequest), "savings.gift-to-goal")]
 [JsonDerivedType(typeof(SavingsGiftToMemberCommandRequest), "savings.gift-to-member")]

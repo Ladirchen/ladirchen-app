@@ -64,6 +64,7 @@ import type {
   SavingsConvertVoucherCommandRequest,
   SavingsDecideGoalCancellationCommandRequest,
   SavingsDepositCommandRequest,
+  SavingsDirectDeductionCommandRequest,
   SavingsDissolveGoalCommandRequest,
   SavingsGiftToGoalCommandRequest,
   SavingsGiftToMemberCommandRequest,
@@ -143,6 +144,7 @@ interface GeneratedFamilyCommandRequestMap {
   readonly "savings.convert-voucher": SavingsConvertVoucherCommandRequest;
   readonly "savings.decide-goal-cancellation": SavingsDecideGoalCancellationCommandRequest;
   readonly "savings.deposit": SavingsDepositCommandRequest;
+  readonly "savings.direct-deduction": SavingsDirectDeductionCommandRequest;
   readonly "savings.dissolve-goal": SavingsDissolveGoalCommandRequest;
   readonly "savings.gift-to-goal": SavingsGiftToGoalCommandRequest;
   readonly "savings.gift-to-member": SavingsGiftToMemberCommandRequest;

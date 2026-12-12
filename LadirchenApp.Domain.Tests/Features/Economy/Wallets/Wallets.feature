@@ -18,7 +18,7 @@ Feature: Member wallets and Ladirchen transfers
     And the child requests the reward
     When the child tries to deposit 30 Ladirchen
     Then the economy command fails with "InsufficientFunds"
-    And the goal contains 5 Ladirchen
+    And the goal contains 0 Ladirchen
     And the rejected command left the economy unchanged
 
   Scenario: Reserved funds cannot be gifted

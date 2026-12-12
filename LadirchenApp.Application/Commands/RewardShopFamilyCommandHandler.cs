@@ -405,10 +405,10 @@ internal sealed class RewardShopFamilyCommandHandler : TypedFamilyCommandAreaHan
   {
     return new FamilyUserNotification(
       request.RequesterId,
-      "Zeitgutschein abgebrochen",
-      $"Der Zeitgutschein wurde abgebrochen. {request.Price.Value:0.##} Ladirchen wurden zurückerstattet.",
-      "Time reward cancelled",
-      $"The time reward was cancelled. {request.Price.Value:0.##} Ladirchen were refunded.",
+      "Zeitgutschein beendet",
+      "Der Zeitgutschein wurde vorzeitig beendet.",
+      "Time reward ended",
+      "The time reward was ended early.",
       "/#/shop",
       $"time-reward-cancelled-{request.Id.Value}"
     );

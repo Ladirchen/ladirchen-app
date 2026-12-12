@@ -49,7 +49,7 @@ public sealed class SettleAvailableWeeklyInterestCommandHandlerTests
     var economy = store.RequiredEconomy();
     await Assert.That(store.Revision(TypedAggregateKind.FamilyEconomy))
       .IsEqualTo(revisionAfterFirstRun);
-    await Assert.That(economy.SavingsGoals.Single().Saved).IsEqualTo(53m);
+    await Assert.That(economy.SavingsGoals.Single().Saved).IsEqualTo(47m);
     await Assert.That(economy.SettledInterestPeriods.Select(period => period.Key))
       .IsEquivalentTo(["2026-W41"]);
   }

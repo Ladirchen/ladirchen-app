@@ -25,6 +25,7 @@ public sealed class FamilyEconomyGoalLifecycleTests
   {
     var economy = CreateEconomy();
     var goalId = new SavingGoalId("completed-personal-goal");
+    GiveBalance(economy, _childId, "fund-personal-goal");
     economy.AddGoal(
       _childId,
       goalId,
@@ -35,6 +36,13 @@ public sealed class FamilyEconomyGoalLifecycleTests
         GoalVisibility.Private
       ),
       new TransactionId("create-personal-goal"),
+      _now
+    );
+    economy.DepositToGoal(
+      _childId,
+      goalId,
+      new LadirchenAmount(5),
+      new TransactionId("complete-personal-goal"),
       _now
     );
 
@@ -126,7 +134,7 @@ public sealed class FamilyEconomyGoalLifecycleTests
     economy.DepositToGoal(
       _childId,
       goalId,
-      new LadirchenAmount(5),
+      new LadirchenAmount(10),
       new TransactionId("complete-convertible-goal"),
       _now
     );
@@ -138,14 +146,14 @@ public sealed class FamilyEconomyGoalLifecycleTests
       _now
     );
 
-    await Assert.That(returned).IsEqualTo(5);
+    await Assert.That(returned).IsEqualTo(10);
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(20);
     await Assert.That(economy.SavingsVouchers).IsEmpty();
     await Assert.That(economy.SavingsGoals.Select(goal => goal.Id)).DoesNotContain(goalId);
   }
 
   [Test]
-  public async Task StarterBonusOnlyVoucherConversionDoesNotIncreaseTheOwnersBalance()
+  public async Task CreatingAGoalDoesNotIssueUnearnedCreditOrAVoucher()
   {
     var economy = CreateEconomy();
     var goalId = new SavingGoalId("starter-bonus-only-goal");
@@ -163,24 +171,11 @@ public sealed class FamilyEconomyGoalLifecycleTests
       _now
     );
 
-    var returned = economy.ConvertSavingsVoucherToLadirchen(
-      _childId,
-      goalId,
-      new TransactionId("convert-starter-bonus-only-voucher"),
-      _now
-    );
-
-    await Assert.That(returned).IsEqualTo(0);
+    await Assert.That(economy.GoalFor(_childId, goalId).Saved).IsEqualTo(0);
+    await Assert.That(economy.GoalFor(_childId, goalId).StarterBonus).IsEqualTo(0);
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(20);
     await Assert.That(economy.SavingsVouchers).IsEmpty();
-    await Assert.That(economy.SavingsGoals.Select(goal => goal.Id)).DoesNotContain(goalId);
-    await Assert.That(() => economy.ConvertSavingsVoucherToLadirchen(
-      _childId,
-      goalId,
-      new TransactionId("convert-starter-bonus-only-voucher-again"),
-      _now
-    )).Throws<DomainRuleException>();
-    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(20);
+    await Assert.That(economy.SavingsGoals.Select(goal => goal.Id)).Contains(goalId);
   }
 
   [Test]
@@ -206,14 +201,14 @@ public sealed class FamilyEconomyGoalLifecycleTests
     economy.GiftToGoal(
       _childId,
       goalId,
-      new LadirchenAmount(5),
+      new LadirchenAmount(10),
       new TransactionId("convertible-child-contribution"),
       _now
     );
     economy.GiftToGoal(
       _siblingId,
       goalId,
-      new LadirchenAmount(5),
+      new LadirchenAmount(10),
       new TransactionId("convertible-sibling-contribution"),
       _now
     );
@@ -227,7 +222,7 @@ public sealed class FamilyEconomyGoalLifecycleTests
       _now
     );
 
-    await Assert.That(returned).IsEqualTo(10);
+    await Assert.That(returned).IsEqualTo(20);
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(20);
     await Assert.That(economy.WalletFor(_siblingId).Balance).IsEqualTo(20);
     await Assert.That(economy.SavingsVouchers).IsEmpty();

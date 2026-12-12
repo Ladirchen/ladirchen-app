@@ -1890,6 +1890,16 @@ export interface SavingsGoalAmountPayload {
   amount: number;
 }
 
+export interface SavingsDirectDeductionCommandRequest extends ExecuteFamilyCommandRequest {
+  payload: SavingsDirectDeductionPayload;
+}
+
+export interface SavingsDirectDeductionPayload {
+  childId: string;
+  amount: number;
+  reason: string;
+}
+
 export interface SavingsDissolveGoalCommandRequest extends ExecuteFamilyCommandRequest {
   payload: IdFamilyCommandPayload;
 }

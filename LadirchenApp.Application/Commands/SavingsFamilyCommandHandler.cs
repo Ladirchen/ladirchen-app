@@ -148,6 +148,25 @@ internal sealed class SavingsFamilyCommandHandler : TypedFamilyCommandAreaHandle
           RequiredString(payload, "giftId")
         ));
         break;
+      case "savings.direct-deduction":
+        var deductionChildId = new FamilyMemberId(RequiredString(payload, "childId"));
+        var deductionAmount = RequiredDecimal(payload, "amount");
+        var deductionReason = RequiredString(payload, "reason");
+        economy.DeductLadirchen(
+          command.ActorId,
+          deductionChildId,
+          new LadirchenAmount(deductionAmount),
+          deductionReason,
+          operationId,
+          now
+        );
+        notifications.Add(DeductionNotification(
+          deductionChildId,
+          deductionAmount,
+          deductionReason,
+          command.CommandId
+        ));
+        break;
       case "savings.issue-behavior-warning":
         var childId = new FamilyMemberId(RequiredString(payload, "childId"));
         var behaviorStatus = economy.IssueBehaviorWarning(
@@ -665,6 +684,24 @@ internal sealed class SavingsFamilyCommandHandler : TypedFamilyCommandAreaHandle
       $"You received a gift of {amount:0.##} Ladirchen.",
       "/#/wishes",
       $"ladirchen-gift-{giftId}"
+    );
+  }
+
+  private static FamilyUserNotification DeductionNotification(
+    FamilyMemberId childId,
+    decimal amount,
+    string reason,
+    Guid commandId
+  )
+  {
+    return new FamilyUserNotification(
+      childId,
+      "Ladirchen abgezogen",
+      $"{amount:0.##} Ladirchen wurden abgezogen. Grund: {reason}",
+      "Ladirchen deducted",
+      $"{amount:0.##} Ladirchen were deducted. Reason: {reason}",
+      "/#/world",
+      $"ladirchen-deduction-{commandId:N}"
     );
   }
 

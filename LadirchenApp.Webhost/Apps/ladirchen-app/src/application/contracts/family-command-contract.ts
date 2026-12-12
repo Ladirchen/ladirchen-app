@@ -112,6 +112,11 @@ export interface FamilyCommandPayloadMap {
   readonly "savings.convert-voucher": IdFamilyCommandPayload<SavingGoalId>;
   readonly "savings.decide-goal-cancellation": Readonly<{ id: SavingGoalId; approved: boolean }>;
   readonly "savings.deposit": Readonly<{ id: SavingGoalId; amount: number }>;
+  readonly "savings.direct-deduction": Readonly<{
+    childId: FamilyMemberId;
+    amount: number;
+    reason: string;
+  }>;
   readonly "savings.dissolve-goal": IdFamilyCommandPayload<SavingGoalId>;
   readonly "savings.gift-to-goal": Readonly<{
     id: SavingGoalId;

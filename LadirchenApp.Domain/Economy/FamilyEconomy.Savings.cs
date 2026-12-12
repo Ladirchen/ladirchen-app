@@ -96,21 +96,7 @@ public sealed partial class FamilyEconomy
       participants
     );
     _goals.Add(goal);
-    Record(
-      operationId,
-      new LedgerEntry(
-        operationId,
-        owner.MemberId ?? actor,
-        id,
-        LedgerKind.GoalCredit,
-        goal.StarterBonus,
-        id,
-        "Goal starter bonus",
-        now.ToUniversalTime(),
-        actor,
-        goal.Title
-      )
-    );
+    Record(operationId);
     AddDomainEvent(new GoalCreated(Id, id, owner, goal.StarterBonus, now));
 
     if (goal.Completed)

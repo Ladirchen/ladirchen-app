@@ -26,7 +26,9 @@ Feature: Weekly savings interest settlement
   Scenario: Closed weeks can only be credited once
     Given a core economy
     And the local time is "2026-10-01T10:00:00"
+    And the child has 5 Ladirchen
     And the child creates a "Private" goal targeting 100 Ladirchen
+    And the child deposits 5 Ladirchen
     And the local time is "2026-10-12T10:00:00"
     When interest for week 41 of 2026 is settled
     Then the goal contains 6 Ladirchen
@@ -46,12 +48,14 @@ Feature: Weekly savings interest settlement
     And the local time is "2026-10-12T10:00:00"
     And the child creates a "Private" goal targeting 100 Ladirchen
     When interest for week 41 of 2026 is settled
-    Then the goal contains 5 Ladirchen
+    Then the goal contains 0 Ladirchen
 
   Scenario: Missing owner evaluation cannot partially credit goals
     Given a core economy
     And the local time is "2026-10-01T10:00:00"
     And the child creates a "Private" goal targeting 100 Ladirchen
+    And the child has 1 Ladirchen
+    And the child deposits 1 Ladirchen
     And the sibling creates a private goal
     And the local time is "2026-10-12T10:00:00"
     When weekly settlement is attempted without owner evaluations

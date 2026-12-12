@@ -345,7 +345,7 @@ public sealed class RewardShopCommandHandlerTests
   }
 
   [Test]
-  public async Task TimedRewardStartsOnApprovalCanBePausedResetAndCancelledWithRefund()
+  public async Task TimedRewardStartsOnApprovalCanBePausedResetAndEndedWithoutRefund()
   {
     var store = CreateStore();
     var handler = store.CreateCommandHandler();
@@ -395,11 +395,11 @@ public sealed class RewardShopCommandHandlerTests
     await ExecuteAsync(handler, _administratorId, "reward-shop.cancel-timer", new { requestId });
     request = store.RequiredEconomy().RedemptionRequests.Single();
     await Assert.That(request.TimerCancelledAt).IsEqualTo(_now);
-    await Assert.That(store.RequiredEconomy().WalletFor(_childId).Available).IsEqualTo(100);
+    await Assert.That(store.RequiredEconomy().WalletFor(_childId).Available).IsEqualTo(80);
   }
 
   [Test]
-  public async Task AdministratorCanOpenTheShopForAChildWithAnOpenSchoolTask()
+  public async Task AdministratorCanOpenTheShopForAChildWithAnOpenBasicContribution()
   {
     var store = CreateStore();
     var handler = store.CreateCommandHandler();
@@ -407,11 +407,11 @@ public sealed class RewardShopCommandHandlerTests
 
     await ExecuteAsync(handler, _administratorId, "contributions.add", new
     {
-      id = "school-task",
-      title = "School task",
-      description = "Complete the school task.",
-      icon = "school",
-      kind = "school",
+      id = "basic-contribution",
+      title = "Basic contribution",
+      description = "Complete the basic contribution.",
+      icon = "task",
+      kind = "basic",
       reward = 10,
       energy = 20,
       assigneeId = _childId.Value,

@@ -367,9 +367,15 @@
 
     <v-dialog v-model="giftDialogOpen" max-width="420">
       <v-card class="pa-5" rounded="xl">
-        <div class="direct-gift-icon mb-3">🎁</div>
+        <div class="direct-gift-icon mb-3">{{ gift.mode === "give" ? "🎁" : "➖" }}</div>
         <v-card-title class="pa-0">{{ t("world.gift.title") }}</v-card-title>
-        <v-card-subtitle class="pa-0 mt-1 mb-5">{{ t("world.gift.description") }}</v-card-subtitle>
+        <v-card-subtitle class="pa-0 mt-1 mb-4">{{ t("world.gift.description") }}</v-card-subtitle>
+        <v-btn-toggle v-model="gift.mode" class="mb-4" color="secondary" divided mandatory variant="outlined">
+          <v-btn prepend-icon="i-mdi:gift-outline" value="give">{{ t("world.gift.modeGive") }}</v-btn>
+          <v-btn prepend-icon="i-mdi:minus-circle-outline" value="deduct">
+            {{ t("world.gift.modeDeduct") }}
+          </v-btn>
+        </v-btn-toggle>
         <v-select
           v-model="gift.childId"
           :items="childOptions"
@@ -381,6 +387,7 @@
         <v-text-field
           v-model.number="gift.amount"
           :label="t('world.gift.amount')"
+          :max="gift.mode === 'deduct' ? selectedChildBalance : undefined"
           min="1"
           suffix="L"
           type="number"
@@ -393,18 +400,24 @@
           rows="2"
           variant="outlined"
         />
-        <v-alert class="mb-4" color="info" density="compact" variant="tonal">{{ t("world.gift.notice") }}</v-alert>
+        <v-alert class="mb-4" :color="gift.mode === 'give' ? 'info' : 'warning'" density="compact" variant="tonal">
+          {{
+            t(gift.mode === "give" ? "world.gift.notice" : "world.gift.deductionNotice", {
+              balance: selectedChildBalance,
+            })
+          }}
+        </v-alert>
         <div class="d-flex justify-end ga-2">
           <v-btn rounded="lg" variant="text" @click="giftDialogOpen = false">{{ t("common.cancel") }}</v-btn>
           <v-btn
-            color="secondary"
-            :disabled="!canGiveGift"
-            prepend-icon="i-mdi:gift-outline"
+            :color="gift.mode === 'give' ? 'secondary' : 'warning'"
+            :disabled="!canSubmitGiftAdjustment"
+            :prepend-icon="gift.mode === 'give' ? 'i-mdi:gift-outline' : 'i-mdi:minus-circle-outline'"
             rounded="lg"
             variant="flat"
-            @click="giveDirectGift"
+            @click="submitGiftAdjustment"
           >
-            {{ t("world.gift.submit") }}
+            {{ t(gift.mode === "give" ? "world.gift.submit" : "world.gift.submitDeduction") }}
           </v-btn>
         </div>
       </v-card>
@@ -550,7 +563,7 @@ const promoDetailsOpen = ref(false);
 const giftDialogOpen = ref(false);
 const behaviorDialogOpen = ref(false);
 const energyDialogOpen = ref(false);
-const gift = reactive({ childId: store.activeChildId, amount: 20, reason: "" });
+const gift = reactive({ childId: store.activeChildId, amount: 20, mode: "give" as "give" | "deduct", reason: "" });
 const behavior = reactive({ childId: store.activeChildId, deduction: 1, reason: "" });
 const localizedContributions = computed(() => store.contributions.map(localize.contribution));
 const localizedPromotions = computed(() => store.promotions.map(localize.promotion));
@@ -659,7 +672,13 @@ const worldMembers = computed(() => store.members.filter((member) => member.guar
 const childOptions = computed(() =>
   childMembers.value.map((child) => ({ title: `${child.avatar} ${child.name}`, value: child.id })),
 );
-const canGiveGift = computed(() => gift.amount >= 1 && gift.reason.trim().length >= 3);
+const selectedChildBalance = computed(() => store.availableBalances[gift.childId] ?? 0);
+const canSubmitGiftAdjustment = computed(
+  () =>
+    gift.amount >= 1 &&
+    gift.reason.trim().length >= 3 &&
+    (gift.mode === "give" || gift.amount <= selectedChildBalance.value),
+);
 function contributionTitle(contributionId: ContributionId) {
   return (
     localizedContributions.value.find((contribution) => contribution.id === contributionId)?.title ??
@@ -672,7 +691,7 @@ function promotionFor(contributionId: ContributionId) {
   );
 }
 function openGiftDialog() {
-  Object.assign(gift, { childId: store.activeChildId, amount: 20, reason: "" });
+  Object.assign(gift, { childId: store.activeChildId, amount: 20, mode: "give", reason: "" });
   giftDialogOpen.value = true;
 }
 function behaviorLevelFor(childId: FamilyMemberId): BehaviorLightLevel {
@@ -718,8 +737,12 @@ async function issueBehaviorWarning() {
   await store.issueBehaviorWarning(behavior.childId, deduction, behavior.reason);
   behaviorDialogOpen.value = false;
 }
-function giveDirectGift() {
-  store.giftLadirchenToChild(gift.childId, gift.amount, gift.reason);
+async function submitGiftAdjustment() {
+  if (gift.mode === "deduct") {
+    await store.deductLadirchenFromChild(gift.childId, gift.amount, gift.reason);
+  } else {
+    await store.giftLadirchenToChild(gift.childId, gift.amount, gift.reason);
+  }
   giftDialogOpen.value = false;
 }
 </script>

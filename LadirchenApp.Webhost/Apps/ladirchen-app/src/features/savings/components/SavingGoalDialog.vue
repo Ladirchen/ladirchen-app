@@ -151,21 +151,6 @@
           />
         </template>
 
-        <div v-if="!isEditing" class="starter-bonus mt-4">
-          <span class="bonus-gift" aria-hidden="true">🎁</span>
-          <p>
-            <small>{{ t("savings.goalDialog.starter.eyebrow") }}</small>
-            <strong>{{ t("savings.goalDialog.starter.title") }}</strong>
-            <span>{{ t("savings.goalDialog.starter.description") }}</span>
-          </p>
-          <span class="bonus-coin" aria-hidden="true">
-            <LadirchenCoin small />
-            <em>5</em>
-          </span>
-          <span class="bonus-spark bonus-spark--one" aria-hidden="true">✦</span>
-          <span class="bonus-spark bonus-spark--two" aria-hidden="true">✧</span>
-        </div>
-
         <p v-if="showSavedHint" class="saved-hint mt-4">
           {{ t("savings.goalDialog.savedHint", { amount: minimumTarget }) }}
         </p>

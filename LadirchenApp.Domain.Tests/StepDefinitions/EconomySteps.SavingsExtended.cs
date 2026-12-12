@@ -74,7 +74,7 @@ public sealed partial class EconomySteps
   public void CancelIncompletePersonalGoal()
   {
     _returnedContribution = _economy.CancelGoal(_child, _goalId, NextOperation(), _now);
-    _forfeitedBonus = _economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited).Amount;
+    _forfeitedBonus = _economy.Ledger.SingleOrDefault(item => item.Kind == LedgerKind.BonusForfeited)?.Amount ?? 0;
   }
 
   [Then("the cancelled goal no longer exists")]
@@ -196,7 +196,7 @@ public sealed partial class EconomySteps
       _ = _economy.DecideGoalCancellation(participantId, _goalId, true, NextOperation(), _now);
     }
 
-    _forfeitedBonus = _economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited).Amount;
+    _forfeitedBonus = _economy.Ledger.SingleOrDefault(item => item.Kind == LedgerKind.BonusForfeited)?.Amount ?? 0;
   }
 
   [When("the sibling approves the family-goal cancellation")]
@@ -215,7 +215,7 @@ public sealed partial class EconomySteps
   public void GuardianApprovesFamilyGoalCancellation()
   {
     _ = _economy.DecideGoalCancellation(_supporter, _goalId, true, NextOperation(), _now);
-    _forfeitedBonus = _economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited).Amount;
+    _forfeitedBonus = _economy.Ledger.SingleOrDefault(item => item.Kind == LedgerKind.BonusForfeited)?.Amount ?? 0;
   }
 
   [When("the child attempts to cancel the family goal directly")]
@@ -247,7 +247,7 @@ public sealed partial class EconomySteps
   public async Task FamilyGoalAwaitsFinalCancellationDecision()
   {
     var goal = _economy.GoalFor(_child, _goalId);
-    await Assert.That(goal.Saved).IsEqualTo(52);
+    await Assert.That(goal.Saved).IsEqualTo(37);
     await Assert.That(goal.CancellationRequest?.ConsentedMemberIds).IsEquivalentTo([_child, _sibling]);
   }
 
@@ -421,7 +421,7 @@ public sealed partial class EconomySteps
   [Then("only the lower available amount is deposited")]
   public async Task LowerAmountDeposited()
   {
-    await Assert.That(_supportIncrease).IsEqualTo(5);
+    await Assert.That(_supportIncrease).IsEqualTo(10);
   }
 
   [Given("the child views savings goals owned by other family members")]
@@ -624,7 +624,7 @@ public sealed partial class EconomySteps
     _economy.AddGoal(
       _child,
       _goalId,
-      new SavingGoalDefinition(GoalOwner.Member(_child), "Goal", new LadirchenAmount(remaining + 5), GoalVisibility.Family),
+      new SavingGoalDefinition(GoalOwner.Member(_child), "Goal", new LadirchenAmount(remaining), GoalVisibility.Family),
       NextOperation(),
       _now
     );
@@ -709,7 +709,7 @@ public sealed partial class EconomySteps
     CreateEconomy();
     FundChild(100);
     CreateGoal("Private", 10);
-    Deposit(4);
+    Deposit(9);
   }
 
   [When("the owner deposits the final Ladirchen")]
@@ -732,9 +732,10 @@ public sealed partial class EconomySteps
     await Assert.That(_voucher?.OwnerId).IsEqualTo(_child);
   }
 
-  [Then("the personal starter bonus is included in the voucher")]
-  public async Task PersonalBonusIncluded()
+  [Then("the voucher contains only funded savings")]
+  public async Task VoucherContainsOnlyFundedSavings()
   {
+    await Assert.That(_economy.GoalFor(_child, _goalId).StarterBonus).IsEqualTo(0);
     await Assert.That(_voucher?.Amount).IsEqualTo(_economy.GoalFor(_child, _goalId).Saved);
   }
 

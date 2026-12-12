@@ -157,6 +157,7 @@ public sealed class ExecuteFamilyCommandRequestTests
       ["savings.consent-voucher"] = (typeof(SavingsConsentVoucherCommandRequest), Id("goal")),
       ["savings.consume-guardian-gift"] = (typeof(SavingsConsumeGuardianGiftCommandRequest), """{"giftId":"gift"}"""),
       ["savings.deposit"] = (typeof(SavingsDepositCommandRequest), GoalAmount()),
+      ["savings.direct-deduction"] = (typeof(SavingsDirectDeductionCommandRequest), """{"childId":"child","amount":4,"reason":"Broken toy"}"""),
       ["savings.gift-to-goal"] = (typeof(SavingsGiftToGoalCommandRequest), GoalGift()),
       ["savings.gift-to-member"] = (typeof(SavingsGiftToMemberCommandRequest), """{"recipientId":"child","amount":10,"giftId":"gift"}"""),
       ["savings.redeem-voucher"] = (typeof(SavingsRedeemVoucherCommandRequest), Id("goal")),

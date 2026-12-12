@@ -136,6 +136,14 @@ public sealed class FamilyEconomyMembershipTests
     var goalId = new SavingGoalId("redeemed-goal-history");
     var rewardId = new ShopRewardId("redeemed-reward-history");
     var requestId = new RedemptionRequestId("approved-request-history");
+    economy.GiveSpecialGift(
+      _administratorId,
+      _departingChildId,
+      new LadirchenAmount(5),
+      "Goal funds",
+      new TransactionId("fund-completed-goal"),
+      _now
+    );
     economy.AddContribution(
       _administratorId,
       contributionId,
@@ -166,6 +174,13 @@ public sealed class FamilyEconomyMembershipTests
         GoalVisibility.Private
       ),
       new TransactionId("create-completed-goal"),
+      _now
+    );
+    economy.DepositToGoal(
+      _departingChildId,
+      goalId,
+      new LadirchenAmount(5),
+      new TransactionId("complete-goal"),
       _now
     );
     economy.RedeemSavingsVoucher(
