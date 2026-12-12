@@ -20,7 +20,7 @@ import { useI18n } from "vue-i18n";
 import { useFamilyWorldStore } from "@/stores/family-world";
 import AppNavigationIcon from "./AppNavigationIcon.vue";
 
-type NavigationIcon = "family" | "contributions" | "profile" | "world" | "wishes" | "shop";
+type NavigationIcon = "family" | "contributions" | "goals" | "world" | "wishes" | "shop";
 
 interface NavigationItem {
   to: string;
@@ -39,15 +39,15 @@ const navigationItems = computed<NavigationItem[]>(() => [
     label: t("navigation.contributions.label"),
     tip: t("navigation.contributions.tip"),
   },
+  { to: "/app/goals", icon: "goals", label: t("navigation.goals.label"), tip: t("navigation.goals.tip") },
   { to: "/app/wishes", icon: "wishes", label: t("navigation.wishes.label"), tip: t("navigation.wishes.tip") },
   { to: "/app/shop", icon: "shop", label: t("navigation.shop.label"), tip: t("navigation.shop.tip") },
   { to: "/app/family", icon: "family", label: t("navigation.family.label"), tip: t("navigation.family.tip") },
-  { to: "/app/profile", icon: "profile", label: t("navigation.profile.label"), tip: t("navigation.profile.tip") },
 ]);
 const navigation = computed(() => {
   if (store.signedInMember?.guardianAccess === "external") {
     return navigationItems.value.filter((item) =>
-      ["/app/contributions", "/app/wishes", "/app/shop", "/app/profile"].includes(item.to),
+      ["/app/contributions", "/app/goals", "/app/wishes", "/app/shop"].includes(item.to),
     );
   }
 

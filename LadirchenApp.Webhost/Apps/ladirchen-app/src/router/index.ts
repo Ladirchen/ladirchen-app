@@ -35,6 +35,12 @@ const router = createRouter({
           name: "contributions",
           component: () => import("@/features/contributions/pages/ContributionsPage.vue"),
         },
+        {
+          path: "goals",
+          name: "goals",
+          component: () => import("@/features/contributions/pages/ContributionsPage.vue"),
+          props: { focusOnly: true },
+        },
         { path: "wishes", name: "wishes", component: () => import("@/features/savings/pages/WishesPage.vue") },
         { path: "shop", name: "shop", component: () => import("@/features/shop/pages/ShopPage.vue") },
         { path: "family", name: "family", component: () => import("@/features/family/pages/FamilyPage.vue") },

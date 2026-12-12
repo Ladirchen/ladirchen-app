@@ -20,7 +20,7 @@
       class="page-filter mb-6"
       :category-options="categoryFilterOptions"
       collapsible
-      description-key="contributions.filter.pageDescription"
+      :description-key="focusOnly ? 'contributions.filter.goalsDescription' : 'contributions.filter.tasksDescription'"
       :open-count="openContributionCount"
       :person-options="personFilterOptions"
       :show-scope="false"
@@ -28,7 +28,7 @@
     />
 
     <div class="schedule-and-focus">
-      <section class="focus-goals mb-6">
+      <section v-if="focusOnly" class="focus-goals mb-6">
         <SectionHeader :description="t('contributions.focus.description')" :title="t('contributions.focus.title')">
           <template v-if="store.permissions.canManageContent || store.permissions.canManageChildTasks" #action>
             <v-btn
@@ -163,7 +163,7 @@
         </div>
       </section>
 
-      <v-card class="task-calendar mb-6" elevation="0" rounded="xl">
+      <v-card v-else class="task-calendar mb-6" elevation="0" rounded="xl">
         <div class="calendar-toolbar d-flex align-center justify-space-between flex-wrap ga-3 mb-3">
           <div>
             <strong>{{ t("contributions.calendar.title") }}</strong>
@@ -213,10 +213,6 @@
         </div>
         <div v-if="calendarExpanded && calendarLegend.length" class="calendar-legend mb-3">
           <div v-for="member in calendarLegend" :key="member.memberId ?? 'open'" class="calendar-legend__member">
-            <span v-if="member.appearance" class="calendar-member-avatar">
-              <AvatarFigure :appearance="member.appearance" calm :size="34" />
-            </span>
-            <v-avatar v-else :color="member.color" size="32" variant="tonal">{{ member.avatar }}</v-avatar>
             <span>{{ member.title }}</span>
             <v-chip size="x-small" variant="tonal">{{ member.taskCount }}</v-chip>
           </div>
@@ -283,7 +279,7 @@
       </v-card>
     </div>
 
-    <template v-if="store.viewerRole === 'child'">
+    <template v-if="!focusOnly && store.viewerRole === 'child'">
       <section v-if="guardianTasksToRate.length" class="mb-6">
         <SectionHeader
           :description="t('contributions.childReview.description')"
@@ -380,7 +376,7 @@
       </BrandedCard>
     </template>
 
-    <template v-else>
+    <template v-else-if="!focusOnly">
       <div class="guardian-status-filter d-flex align-center justify-space-between ga-3 mb-5">
         <strong class="text-body-small">{{ t("contributions.filter.status") }}</strong>
         <v-btn-toggle
@@ -1114,6 +1110,8 @@ import BrandedCard from "@/shared/components/ui/BrandedCard.vue";
 import { useContributionsPage } from "@/features/contributions/composables/use-contributions-page";
 import { familyMemberColorPalette } from "@/theme/color-palette";
 
+withDefaults(defineProps<{ focusOnly?: boolean }>(), { focusOnly: false });
+
 interface CalendarEntry {
   color: string;
   contribution?: Contribution;
@@ -1452,8 +1450,6 @@ const calendarLegend = computed(() => {
       (personFilter.value === "all" || member.id === personFilter.value),
   );
   const members: Array<{
-    appearance?: AvatarAppearance;
-    avatar: string;
     color: string;
     memberId: string | undefined;
     taskCount: number;
@@ -1465,8 +1461,6 @@ const calendarLegend = computed(() => {
     );
 
     return {
-      appearance: resolveFamilyMemberAvatarAppearance(member, store.members),
-      avatar: member.avatar,
       color: member.color,
       memberId: member.id,
       taskCount: tasks.length,
@@ -1477,7 +1471,6 @@ const calendarLegend = computed(() => {
 
   if (store.viewerRole !== "child" && openTasks.length) {
     members.push({
-      avatar: "✨",
       color: familyMemberColorPalette.defaultGuardian,
       memberId: undefined,
       taskCount: openTasks.length,
@@ -1714,19 +1707,6 @@ function toggleEmptyStateFilter() {
   background: var(--lad-surface-soft);
   font-size: rem(11);
   font-weight: 800;
-}
-
-.calendar-member-avatar {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  flex: 0 0 36px;
-  place-items: center;
-  overflow: hidden;
-  border: 2px solid var(--lad-surface-raised);
-  border-radius: 50%;
-  background: var(--lad-color-primary-soft);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--lad-color-primary) 24%, transparent);
 }
 
 .week-day {
