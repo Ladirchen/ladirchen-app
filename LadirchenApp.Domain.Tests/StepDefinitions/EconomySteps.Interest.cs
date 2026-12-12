@@ -136,10 +136,18 @@ public sealed partial class EconomySteps
   [Given("the sibling creates a private goal")]
   public void SiblingGoal()
   {
+    _economy.GiveSpecialGift(_admin, _sibling, new LadirchenAmount(1), "Savings", NextOperation(), _now);
     _economy.AddGoal(
       _sibling,
       new("sibling-goal"),
       new(GoalOwner.Member(_sibling), "Trip", new(100), GoalVisibility.Private),
+      NextOperation(),
+      _now
+    );
+    _economy.DepositToGoal(
+      _sibling,
+      new SavingGoalId("sibling-goal"),
+      new LadirchenAmount(1),
       NextOperation(),
       _now
     );

@@ -11,8 +11,8 @@ import { isRecord } from "@/application/contracts/validation/runtime-validation"
 export interface FamilyBootstrapReadModel {
   readonly contributions: ContributionsReadModel;
   readonly familyProfile: FamilyProfileReadModel;
-  readonly familyProgression: FamilyProgressionReadModel | null;
-  readonly homeCustomization: HomeCustomizationReadModel | null;
+  readonly familyProgression?: FamilyProgressionReadModel | null;
+  readonly homeCustomization?: HomeCustomizationReadModel | null;
   readonly rewardShop: RewardShopReadModel;
   readonly savings: SavingsReadModel;
 }
@@ -30,13 +30,15 @@ export function isFamilyBootstrapReadModel(value: unknown): value is FamilyBoots
       FAMILY_READ_MODEL_DESCRIPTORS.familyProfile.readModelType,
       FAMILY_READ_MODEL_DESCRIPTORS.familyProfile.isState,
     ) &&
-    (value.familyProgression === null ||
+    (value.familyProgression === undefined ||
+      value.familyProgression === null ||
       isFamilyReadModel(
         value.familyProgression,
         FAMILY_READ_MODEL_DESCRIPTORS.familyProgression.readModelType,
         FAMILY_READ_MODEL_DESCRIPTORS.familyProgression.isState,
       )) &&
-    (value.homeCustomization === null ||
+    (value.homeCustomization === undefined ||
+      value.homeCustomization === null ||
       isFamilyReadModel(
         value.homeCustomization,
         FAMILY_READ_MODEL_DESCRIPTORS.homeCustomization.readModelType,

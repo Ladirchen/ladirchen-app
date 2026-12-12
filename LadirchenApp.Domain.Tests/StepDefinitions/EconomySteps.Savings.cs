@@ -96,7 +96,8 @@ public sealed partial class EconomySteps
   [Then("the ledger records {float} forfeited Ladirchen")]
   public async Task Forfeiture(decimal amount)
   {
-    await Assert.That(_economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited).Amount).IsEqualTo(amount);
+    var forfeited = _economy.Ledger.SingleOrDefault(item => item.Kind == LedgerKind.BonusForfeited)?.Amount ?? 0;
+    await Assert.That(forfeited).IsEqualTo(amount);
   }
 
   [Then("the sibling wallet contains {float} Ladirchen")]

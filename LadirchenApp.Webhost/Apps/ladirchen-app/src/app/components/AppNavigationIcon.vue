@@ -15,6 +15,14 @@
       <path class="line" d="M25 30c13 1 18-8 16-17-11-1-19 7-16 17Z" />
       <path class="line thin" d="m12 14 11 11m14-8L25 29" />
     </template>
+    <template v-else-if="name === 'goals'">
+      <circle class="soft" cx="24" cy="24" r="18" />
+      <circle class="line" cx="24" cy="24" r="18" />
+      <circle class="accent" cx="24" cy="24" r="10" />
+      <circle class="line thin" cx="24" cy="24" r="10" />
+      <circle class="shine" cx="24" cy="24" r="3" />
+      <path class="line" d="m27 21 13-13m-1 0h-7m7 0v7" />
+    </template>
     <template v-else-if="name === 'wishes'">
       <path class="accent" d="m24 5 4.5 11 11.5 1-9 7.5 3 11.5-10-6-10 6 3-11.5-9-7.5 11.5-1Z" />
       <path class="line" d="m24 5 4.5 11 11.5 1-9 7.5 3 11.5-10-6-10 6 3-11.5-9-7.5 11.5-1Z" />
@@ -50,7 +58,7 @@
 
 <script lang="ts" setup>
 export interface Props {
-  name: "world" | "contributions" | "wishes" | "shop" | "family" | "profile";
+  name: "world" | "contributions" | "goals" | "wishes" | "shop" | "family";
 }
 defineProps<Props>();
 </script>

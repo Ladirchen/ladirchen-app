@@ -63,18 +63,38 @@
         </button>
       </template>
     </div>
-    <div class="header-session d-flex align-center justify-space-between ga-2">
-      <RouterLink
-        v-if="store.signedInMember"
-        :aria-label="t('shell.currentUser.aria', { name: currentUserName })"
-        class="header-current-user d-flex align-center ga-1 text-decoration-none"
-        :title="t('shell.currentUser.aria', { name: currentUserName })"
-        to="/app/profile"
+    <div v-if="currentUserAppearance" ref="accountMenuElement" class="header-account">
+      <button
+        :aria-expanded="accountMenuOpen"
+        :aria-label="t('shell.account.menu', { name: currentUserName })"
+        aria-haspopup="menu"
+        class="header-account-button"
+        type="button"
+        @click="accountMenuOpen = !accountMenuOpen"
       >
-        <span class="i-mdi:account-circle-outline flex-shrink-0" aria-hidden="true"></span>
-        <span class="text-truncate">{{ currentUserName }}</span>
-      </RouterLink>
-      <ApplicationVersion class="header-version" show-details />
+        <AvatarFigure :appearance="currentUserAppearance" calm :size="42" />
+      </button>
+      <div v-if="accountMenuOpen" class="header-account-menu" role="menu">
+        <div class="header-account-identity d-flex align-center ga-3 pa-3">
+          <AvatarFigure :appearance="currentUserAppearance" calm :size="46" />
+          <strong class="text-truncate">{{ currentUserName }}</strong>
+        </div>
+        <div class="header-account-actions">
+          <RouterLink class="header-account-action" role="menuitem" to="/app/profile" @click="accountMenuOpen = false">
+            <span class="i-mdi:cog-outline" aria-hidden="true"></span>
+            <span>{{ t("shell.account.settings") }}</span>
+          </RouterLink>
+          <button
+            class="header-account-action header-account-action--logout"
+            role="menuitem"
+            type="button"
+            @click="signOut"
+          >
+            <span class="i-mdi:logout-variant" aria-hidden="true"></span>
+            <span>{{ t("profile.logout.title") }}</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -82,11 +102,13 @@
 </template>
 
 <script lang="ts" setup>
+import { onClickOutside } from "@vueuse/core";
 import { computed, defineAsyncComponent, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { resolveFamilyMemberAvatarAppearance } from "@/domain/avatar";
 import AnimatedStreakFlame from "@/features/streaks/components/AnimatedStreakFlame.vue";
+import AvatarFigure from "@/shared/components/avatar/AvatarFigure.vue";
 import LadirchenCoin from "@/shared/components/LadirchenCoin.vue";
-import ApplicationVersion from "@/shared/components/ApplicationVersion.vue";
 import { useFamilyWorldStore } from "@/stores/family-world";
 
 const AsyncWeeklyStreakDialog = defineAsyncComponent(
@@ -95,7 +117,14 @@ const AsyncWeeklyStreakDialog = defineAsyncComponent(
 const store = useFamilyWorldStore();
 const { locale, t } = useI18n();
 const streakDialog = ref(false);
+const accountMenuElement = ref<HTMLElement>();
+const accountMenuOpen = ref(false);
 const currentUserName = computed(() => store.displayNameFor(store.signedInMemberId));
+const currentUserAppearance = computed(() => {
+  const member = store.signedInMember;
+
+  return member ? resolveFamilyMemberAvatarAppearance(member, store.members) : undefined;
+});
 const headerBalanceMemberId = computed(() =>
   store.viewerRole === "guardian" ? store.signedInMemberId : store.activeChildId,
 );
@@ -136,4 +165,11 @@ const guardianWeekAriaLabel = computed(() =>
 const guardianWeekTip = computed(() =>
   t("shell.week.tip", { earned: childrenWeekEarned.value, completed: childrenWeekCompleted.value }),
 );
+onClickOutside(accountMenuElement, () => {
+  accountMenuOpen.value = false;
+});
+async function signOut() {
+  accountMenuOpen.value = false;
+  await store.signOut();
+}
 </script>

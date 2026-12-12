@@ -14,8 +14,6 @@ public sealed class SavingGoal : Entity<SavingGoalId>
   private readonly Dictionary<FamilyMemberId, decimal> _refundableContributions = new();
   private readonly ReadOnlyDictionary<FamilyMemberId, decimal> _readOnlyRefundableContributions;
 
-  public const decimal StarterBonusPerMember = 5;
-
   internal SavingGoal(
     SavingGoalId id,
     GoalOwner owner,
@@ -37,10 +35,8 @@ public sealed class SavingGoal : Entity<SavingGoalId>
     _readOnlyRefundableContributions = new ReadOnlyDictionary<FamilyMemberId, decimal>(
       _refundableContributions
     );
-    StarterBonus = owner.IsFamily
-      ? Math.Min(StarterBonusPerMember * _participants.Count, Target)
-      : Math.Min(StarterBonusPerMember, Target);
-    Saved = StarterBonus;
+    StarterBonus = 0;
+    Saved = 0;
     CreatedAt = createdAt.ToUniversalTime();
   }
 
@@ -62,7 +58,7 @@ public sealed class SavingGoal : Entity<SavingGoalId>
   }
   public decimal StarterBonus
   {
-    get;
+    get; private set;
   }
   public decimal InterestEarned
   {
@@ -285,10 +281,11 @@ public sealed class SavingGoal : Entity<SavingGoalId>
   {
     ArgumentNullException.ThrowIfNull(refundableContributions);
     Rules.Require(saved >= 0, DomainError.InvalidValue, "Restored savings cannot be negative.");
+    Rules.Require(starterBonus >= 0, DomainError.InvalidValue, "The restored starter bonus cannot be negative.");
     Rules.Require(
-      starterBonus == StarterBonus,
+      cancelled || starterBonus <= saved,
       DomainError.InvalidValue,
-      "The restored starter bonus does not match the goal participants."
+      "The restored starter bonus must be covered by savings."
     );
     Rules.Require(interestEarned >= 0, DomainError.InvalidValue, "Restored interest cannot be negative.");
 
@@ -310,6 +307,7 @@ public sealed class SavingGoal : Entity<SavingGoalId>
       );
     }
 
+    StarterBonus = starterBonus;
     Saved = saved;
     InterestEarned = interestEarned;
     _refundableContributions.Clear();

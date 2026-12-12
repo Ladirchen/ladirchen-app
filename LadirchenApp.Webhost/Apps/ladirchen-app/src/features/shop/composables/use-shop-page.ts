@@ -298,9 +298,7 @@ export function useShopPage() {
     return store.ownedFurnitureSetIds.includes(id);
   }
   const redemptionOpen = computed(() => store.rewardShopRedemptionOpen);
-  const canOverrideShopTaskGate = computed(
-    () => store.permissions.canManageShop && store.signedInMember?.guardianAccess === "admin",
-  );
+  const canOverrideShopTaskGate = computed(() => store.signedInMember?.guardianAccess === "admin");
   const shopTaskGateControls = computed(() =>
     store.members
       .filter((member) => member.role === "child" && !member.invitationPending)

@@ -45,7 +45,7 @@ public sealed partial class EconomySteps
     if (action != "create")
     {
       FundChild(100);
-      var target = action == "complete" ? 6 : 100;
+      var target = action == "complete" ? 1 : 100;
       CreateGoal("Private", target);
 
       if (action is "withdraw" or "cancel")
@@ -147,7 +147,9 @@ public sealed partial class EconomySteps
   {
     CreateEconomy();
     LocalTime("2026-10-01T10:00:00");
+    FundChild(5);
     CreateGoal("Private", 100);
+    Deposit(5);
     LocalTime("2026-10-12T10:00:00");
     _economy.ClearDomainEvents();
   }

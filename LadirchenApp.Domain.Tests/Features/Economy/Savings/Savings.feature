@@ -1,15 +1,15 @@
 Feature: Saving goals and gifts
-  Scenario: Personal goals have a bounded starter bonus [target=100; saved=5; withdrawable=0]
+  Scenario: Personal goals start without unearned credit [target=100; saved=0; withdrawable=0]
     Given a core economy
     When the child creates a "Private" goal targeting 100 Ladirchen
-    Then the goal contains 5 Ladirchen
+    Then the goal contains 0 Ladirchen
     And the goal allows withdrawing 0 Ladirchen
 
-  Scenario: Personal goals have a bounded starter bonus [target=3; saved=3; withdrawable=3]
+  Scenario: Small personal goals also start without unearned credit [target=3; saved=0; withdrawable=0]
     Given a core economy
     When the child creates a "Private" goal targeting 3 Ladirchen
-    Then the goal contains 3 Ladirchen
-    And the goal allows withdrawing 3 Ladirchen
+    Then the goal contains 0 Ladirchen
+    And the goal allows withdrawing 0 Ladirchen
 
   Scenario: Deposits and withdrawals conserve earned funds
     Given a core economy
@@ -17,24 +17,24 @@ Feature: Saving goals and gifts
     And the child creates a "Private" goal targeting 200 Ladirchen
     When the child deposits 30 Ladirchen
     And the child withdraws 50 Ladirchen
-    Then the goal contains 5 Ladirchen
+    Then the goal contains 0 Ladirchen
     And the child wallet contains 100 Ladirchen
 
   Scenario: Cancelling an incomplete personal goal refunds only its wallet-funded deposits
-    Given an incomplete "Personal" savings goal contains 5 starter-bonus Ladirchen
+    Given an incomplete "Personal" savings goal contains 0 starter-bonus Ladirchen
     And the goal contains 30 contributed Ladirchen in addition to its starter bonus
     When the owner cancels the personal goal before its target is reached
     Then the cancelled goal no longer exists
-    And 5 starter-bonus Ladirchen are forfeited
+    And 0 starter-bonus Ladirchen are forfeited
     And only the 30 contributed Ladirchen are eligible to be returned
 
   Scenario: Unanimously cancelling an incomplete family goal refunds only wallet-funded contributions
-    Given an incomplete "Family" savings goal contains 15 starter-bonus Ladirchen
+    Given an incomplete "Family" savings goal contains 0 starter-bonus Ladirchen
     And the goal contains 30 contributed Ladirchen in addition to its starter bonus
     When the child requests cancellation of the family goal
     And all other selected participants approve the family-goal cancellation
     Then the cancelled goal no longer exists
-    And 15 starter-bonus Ladirchen are forfeited
+    And 0 starter-bonus Ladirchen are forfeited
     And only the 30 contributed Ladirchen are eligible to be returned
 
   Scenario: Cancelling a family goal refunds every wallet-funded contributor separately
@@ -49,7 +49,7 @@ Feature: Saving goals and gifts
     Then the child wallet contains 50 Ladirchen
     And the sibling wallet contains 50 Ladirchen
     And the cancellation ledger refunds 10 Ladirchen to the child and 20 Ladirchen to the sibling
-    And 22 non-refundable Ladirchen are forfeited
+    And 7 non-refundable Ladirchen are forfeited
 
   Scenario: Rejecting a family-goal cancellation clears the request
     Given a family savings goal with the child, sibling and guardian as participants
@@ -80,7 +80,6 @@ Feature: Saving goals and gifts
     When the child requests cancellation of the family goal
     Then the cancelled goal no longer exists
     And the child wallet contains 20 Ladirchen
-    And the ledger records 5 forfeited Ladirchen
 
   Scenario: Savings interest is not refunded when an incomplete personal goal is cancelled
     Given a core economy
@@ -92,7 +91,7 @@ Feature: Saving goals and gifts
     When interest for week 41 of 2026 is settled
     And the child cancels the goal
     Then the child wallet contains 100 Ladirchen
-    And the ledger records 6 forfeited Ladirchen
+    And the ledger records 1 forfeited Ladirchen
 
   Scenario: Savings interest cannot be withdrawn before the personal goal reaches its target
     Given a core economy
@@ -102,8 +101,8 @@ Feature: Saving goals and gifts
     And the child deposits 10 Ladirchen
     And the local time is "2026-10-12T10:00:00"
     When interest for week 41 of 2026 is settled
-    And the child withdraws 11 Ladirchen
-    Then the goal contains 6 Ladirchen
+    And the child withdraws 10 Ladirchen
+    Then the goal contains 1 Ladirchen
     And the child wallet contains 100 Ladirchen
     And the goal allows withdrawing 0 Ladirchen
 
@@ -113,94 +112,77 @@ Feature: Saving goals and gifts
     And the child creates a "Family" goal targeting 100 Ladirchen
     And the child deposits 10 Ladirchen
     When the supporter tries to support it
-    And the child withdraws 20 Ladirchen
-    Then the goal contains 15 Ladirchen
+    And the child withdraws 10 Ladirchen
+    Then the goal contains 10 Ladirchen
     And the child wallet contains 100 Ladirchen
     And the goal allows withdrawing 0 Ladirchen
-
-  Scenario: Reaching the savings target unlocks the starter bonus [goalType=Personal; starterBonus=5]
-    Given a "Personal" savings goal contains 5 starter-bonus Ladirchen
-    And contributed savings raise the goal balance to its target
-    When the completed savings goal is closed
-    Then its full balance including 5 starter-bonus Ladirchen is available
-    And no starter bonus is forfeited
-
-  Scenario: Reaching the savings target unlocks the starter bonus [goalType=Family; starterBonus=15]
-    Given a "Family" savings goal contains 15 starter-bonus Ladirchen
-    And contributed savings raise the goal balance to its target
-    When the completed savings goal is closed
-    Then its full balance including 15 starter-bonus Ladirchen is available
-    And no starter bonus is forfeited
 
   Scenario: Private goals are private even from guardian administrators
     Given a core economy
     And the child creates a "Private" goal targeting 100 Ladirchen
     When the guardian administrator tries to support it
     Then the economy command fails with "Forbidden"
-    And the goal contains 5 Ladirchen
+    And the goal contains 0 Ladirchen
     And the rejected command left the economy unchanged
 
-  Scenario: Supporters only support family-visible goals [visibility=Family; saved=15]
+  Scenario: Supporters only support family-visible goals [visibility=Family; saved=10]
     Given a core economy
     And the child creates a "Family" goal targeting 100 Ladirchen
     When the supporter tries to support it
-    Then the goal contains 15 Ladirchen
+    Then the goal contains 10 Ladirchen
 
-  Scenario: Supporters only support family-visible goals [visibility=Guardians; saved=5]
+  Scenario: Supporters only support family-visible goals [visibility=Guardians; saved=0]
     Given a core economy
     And the child creates a "Guardians" goal targeting 100 Ladirchen
     When the supporter tries to support it
-    Then the goal contains 5 Ladirchen
+    Then the goal contains 0 Ladirchen
 
-  Scenario: Supporters only support family-visible goals [visibility=Private; saved=5]
+  Scenario: Supporters only support family-visible goals [visibility=Private; saved=0]
     Given a core economy
     And the child creates a "Private" goal targeting 100 Ladirchen
     When the supporter tries to support it
-    Then the goal contains 5 Ladirchen
+    Then the goal contains 0 Ladirchen
 
   Scenario: Targets cannot fall below savings
     Given a core economy
     And the child creates a "Family" goal targeting 100 Ladirchen
+    And the child has 5 Ladirchen
+    And the child deposits 5 Ladirchen
     When the child tries to reduce the goal target to 4 Ladirchen
     Then the economy command fails with "InvalidValue"
     And the rejected command left the economy unchanged
 
-  Scenario: Family goals receive a starter bonus for every family member [memberCount=1; starterBonus=5]
+  Scenario: Family goals do not create unearned credit [memberCount=1]
     Given the family has 1 children and guardians
-    And the family-goal starter bonus is configured as 5 Ladirchen per family member
     When a family member creates a family savings goal targeting 100 Ladirchen
-    Then the goal contains 5 starter-bonus Ladirchen
+    Then the goal contains 0 starter-bonus Ladirchen
     And the starter bonus cannot be withdrawn before the goal is completed
     And the goal visibility is "Family"
 
-  Scenario: Family goals receive a starter bonus for every family member [memberCount=3; starterBonus=15]
+  Scenario: Family goals do not create unearned credit [memberCount=3]
     Given the family has 3 children and guardians
-    And the family-goal starter bonus is configured as 5 Ladirchen per family member
     When a family member creates a family savings goal targeting 100 Ladirchen
-    Then the goal contains 15 starter-bonus Ladirchen
+    Then the goal contains 0 starter-bonus Ladirchen
     And the starter bonus cannot be withdrawn before the goal is completed
     And the goal visibility is "Family"
 
-  Scenario: Family goals receive a starter bonus for every family member [memberCount=5; starterBonus=25]
+  Scenario: Family goals do not create unearned credit [memberCount=5]
     Given the family has 5 children and guardians
-    And the family-goal starter bonus is configured as 5 Ladirchen per family member
     When a family member creates a family savings goal targeting 100 Ladirchen
-    Then the goal contains 25 starter-bonus Ladirchen
+    Then the goal contains 0 starter-bonus Ladirchen
     And the starter bonus cannot be withdrawn before the goal is completed
     And the goal visibility is "Family"
 
-  Scenario: The family-goal starter bonus cannot exceed the target
+  Scenario: Small family goals do not create unearned credit
     Given the family has 4 children and guardians
-    And the family-goal starter bonus is configured as 5 Ladirchen per family member
     When a family member creates a family savings goal targeting 12 Ladirchen
-    Then the goal contains 12 starter-bonus Ladirchen
+    Then the goal contains 0 starter-bonus Ladirchen
 
   Scenario: The family-member count is captured when the family goal is created
     Given the family has 3 children and guardians
-    And the family-goal starter bonus is configured as 5 Ladirchen per family member
     When a family member creates a family savings goal
     And another family member is added later
-    Then the existing goal contains 15 starter-bonus Ladirchen
+    Then the existing goal contains 0 starter-bonus Ladirchen
 
   Scenario: A deposit is limited by available funds and the remaining target
     Given the child has a personal savings goal

@@ -97,6 +97,10 @@
           type="button"
           @click="person = option.value"
         >
+          <AvatarFigure v-if="option.appearance" :appearance="option.appearance" calm :size="28" />
+          <v-avatar v-else-if="option.avatar" color="primary" size="26" variant="tonal">
+            {{ option.avatar }}
+          </v-avatar>
           {{ option.title }}
         </button>
       </div>
@@ -107,14 +111,21 @@
 <script lang="ts" setup>
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import type { AvatarAppearance } from "@/domain/avatar";
 import type { FamilyMemberId } from "@/domain/shared/identifiers";
+import AvatarFigure from "@/shared/components/avatar/AvatarFigure.vue";
 import { UI_ICONS } from "@/shared/ui-icons";
 export interface Props {
   categoryOptions: ReadonlyArray<{ icon: string; title: string; value: string }>;
   collapsible?: boolean;
   descriptionKey?: string;
   openCount: number;
-  personOptions: ReadonlyArray<{ title: string; value: "all" | FamilyMemberId }>;
+  personOptions: ReadonlyArray<{
+    appearance?: AvatarAppearance;
+    avatar?: string;
+    title: string;
+    value: "all" | FamilyMemberId;
+  }>;
   showPerson?: boolean;
   showScope?: boolean;
   showStatus?: boolean;

@@ -149,6 +149,44 @@ public sealed partial class FamilyEconomy : AggregateRoot<FamilyId>
     }
   }
 
+  public void DeductLadirchen(
+    FamilyMemberId actor,
+    FamilyMemberId childId,
+    LadirchenAmount amount,
+    string reason,
+    TransactionId operationId,
+    DateTimeOffset now
+  )
+  {
+    RequireAdministrator(actor);
+    RequireChild(childId);
+    var value = Rules.Round(Rules.Positive(amount));
+    var text = Rules.Text(reason);
+    RequireNewOperation(operationId);
+    var wallet = WalletFor(childId);
+    Rules.Require(
+      value <= wallet.Available,
+      DomainError.InsufficientFunds,
+      "The deduction exceeds the available balance."
+    );
+    wallet.Set(wallet.Balance - value, wallet.Reserved);
+    Record(
+      operationId,
+      new LedgerEntry(
+        operationId,
+        childId,
+        null,
+        LedgerKind.Debit,
+        value,
+        childId,
+        text,
+        now.ToUniversalTime(),
+        actor,
+        text
+      )
+    );
+  }
+
   public void GrantFocusCompletionBonus(
     FamilyMemberId actor,
     FamilyMemberId childId,

@@ -224,14 +224,14 @@ public sealed partial class FamilyEconomy
   private void RequireShopTaskGateOpen(FamilyMemberId actor)
   {
     var hasOpenRequiredContribution = _contributions.Any(item =>
-      (item.Kind == ContributionKind.Basic || item.Kind == ContributionKind.School)
+      item.Kind == ContributionKind.Basic
       && item.AssigneeId == actor
       && item.Status == ContributionStatus.Available
     );
     Rules.Require(
       !hasOpenRequiredContribution || _shopTaskGateOverrideMemberIds.Contains(actor),
       DomainError.InvalidState,
-      "Open basic or school contributions must be completed before requesting a shop reward."
+      "Open basic contributions must be completed before requesting a shop reward."
     );
   }
 
@@ -340,25 +340,8 @@ public sealed partial class FamilyEconomy
     RequireAdministrator(actor);
     RequireNewOperation(operationId);
     var request = FindApprovedTimeReward(requestId);
-    var reward = FindShopReward(request.RewardId);
     request.CancelTimer(now);
-    var wallet = WalletFor(request.RequesterId);
-    wallet.Set(checked(wallet.Balance + request.Price.Value), wallet.Reserved);
-    Record(
-      operationId,
-      new LedgerEntry(
-        operationId,
-        request.RequesterId,
-        null,
-        LedgerKind.Credit,
-        request.Price.Value,
-        request.Id,
-        "Cancelled time reward refund",
-        now.ToUniversalTime(),
-        actor,
-        reward.Title
-      )
-    );
+    Record(operationId);
   }
 
   public void DeleteShopReward(FamilyMemberId actor, ShopRewardId id, TransactionId operationId, DateTimeOffset now)

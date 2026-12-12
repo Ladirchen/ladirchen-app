@@ -2,6 +2,7 @@ import { useTimeoutFn } from "@vueuse/core";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import { resolveFamilyMemberAvatarAppearance } from "@/domain/avatar";
 import type { Contribution, NewContribution, NewPromotion, Promotion } from "@/domain/contributions/types";
 import type { ContributionId, FamilyMemberId } from "@/domain/shared/identifiers";
 import {
@@ -141,7 +142,12 @@ export function useContributionsPage() {
     { title: t("contributions.filter.persons.all"), value: "all" as const },
     ...store.members
       .filter((member) => member.role === "child")
-      .map((member) => ({ title: `${member.avatar} ${member.name}`, value: member.id })),
+      .map((member) => ({
+        appearance: resolveFamilyMemberAvatarAppearance(member, store.members),
+        avatar: member.avatar,
+        title: member.name,
+        value: member.id,
+      })),
   ]);
   const localizedPromotions = computed(() => store.promotions.map(localize.promotion));
   const activePromotions = computed(() => localizedPromotions.value.filter((item) => item.active));

@@ -66,25 +66,26 @@ public sealed class FamilyEconomyTaskPriorityTests
   }
 
   [Test]
-  public async Task OpenSchoolContributionPreventsAChildFromRequestingAShopReward()
+  public async Task OpenSchoolContributionDoesNotPreventAChildFromRequestingAShopReward()
   {
     var economy = CreateEconomyWithTaskAndReward(ContributionKind.School);
 
-    await Assert.That(() => economy.RequestShopReward(
+    await Assert.That(economy.GetShopRewardAvailability(new ShopRewardId("reward"), _now).RequestableByMemberIds)
+      .Contains(_childId);
+    economy.RequestShopReward(
       _childId,
       new ShopRewardId("reward"),
       new RedemptionRequestId("request"),
       new TransactionId("request"),
       _now
-    )).Throws<DomainRuleException>();
-    await Assert.That(economy.GetShopRewardAvailability(new ShopRewardId("reward"), _now).RequestableByMemberIds)
-      .DoesNotContain(_childId);
+    );
+    await Assert.That(economy.RedemptionRequests).HasSingleItem();
   }
 
   [Test]
   public async Task AdministratorCanOverrideTheShopTaskGateForAChild()
   {
-    var economy = CreateEconomyWithTaskAndReward(ContributionKind.School);
+    var economy = CreateEconomyWithTaskAndReward(ContributionKind.Basic);
 
     economy.SetShopTaskGateOverride(_guardianId, _childId, true, _now);
 
@@ -99,6 +100,60 @@ public sealed class FamilyEconomyTaskPriorityTests
     );
 
     await Assert.That(economy.RedemptionRequests).HasSingleItem();
+  }
+
+  [Test]
+  public async Task EndingATimeRewardEarlyDoesNotRefundItsCapturedPrice()
+  {
+    var economy = CreateEconomy();
+    var rewardId = new ShopRewardId("time-reward");
+    var requestId = new RedemptionRequestId("time-request");
+    economy.GiveSpecialGift(
+      _guardianId,
+      _childId,
+      new LadirchenAmount(20),
+      "Initial balance",
+      new TransactionId("time-reward-balance"),
+      _now
+    );
+    economy.AddShopReward(
+      _guardianId,
+      rewardId,
+      new ShopRewardDefinition(
+        "Screen time",
+        ShopRewardCategory.Time,
+        new LadirchenAmount(10),
+        1,
+        true,
+        new AvailabilityWindow(null, null),
+        1
+      ),
+      _now
+    );
+    economy.RequestShopReward(
+      _childId,
+      rewardId,
+      requestId,
+      new TransactionId("request-time-reward"),
+      _now
+    );
+    economy.ApproveShopReward(
+      _guardianId,
+      requestId,
+      new TransactionId("approve-time-reward"),
+      _now
+    );
+
+    economy.CancelTimeReward(
+      _guardianId,
+      requestId,
+      new TransactionId("end-time-reward"),
+      _now.AddSeconds(10)
+    );
+
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(10);
+    await Assert.That(economy.RedemptionRequests.Single().TimerCancelledAt).IsNotNull();
+    await Assert.That(economy.Ledger.Any(item => item.Reason == "Cancelled time reward refund")).IsFalse();
   }
 
   [Test]

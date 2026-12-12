@@ -30,8 +30,6 @@
     padding: 0.75rem rem(18);
     --uno: position-sticky top-0 ga-4;
     flex-shrink: 0;
-    flex-wrap: wrap;
-    row-gap: rem(4);
     z-index: 20;
 
     color: var(--lad-text);
@@ -49,21 +47,73 @@
     font-weight: var(--lad-font-weight-black);
     letter-spacing: -0.04em;
   }
-  .header-session {
-    flex: 0 0 100%;
-    min-width: 0;
-    flex-wrap: wrap;
+  .header-account {
+    --uno: position-relative;
+    flex: 0 0 rem(48);
   }
-  .header-current-user,
-  .header-version {
-    min-width: 0;
-    max-width: 100%;
-    color: var(--lad-color-primary-deep);
-    font-size: rem(13);
-    font-weight: var(--lad-font-weight-strong);
-  }
-  .header-current-user {
+  .header-account-button {
+    width: rem(48);
+    height: rem(48);
+    padding: rem(2);
     overflow: hidden;
+    flex: 0 0 rem(48);
+    cursor: pointer;
+    border: rem(2) solid var(--lad-color-primary-soft);
+    border-radius: 50%;
+    background: var(--lad-surface-raised);
+    box-shadow: 0 rem(3) rem(9) color-mix(in srgb, var(--lad-color-primary-deep) 16%, transparent);
+    transition:
+      transform 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .header-account-button:hover {
+    transform: translateY(rem(-1));
+    box-shadow: 0 rem(5) rem(12) color-mix(in srgb, var(--lad-color-primary-deep) 22%, transparent);
+  }
+  .header-account-button:active {
+    transform: scale(0.96);
+  }
+  .header-account-button .avatar-figure {
+    border-radius: 50%;
+  }
+  .header-account-menu {
+    width: rem(220);
+    --uno: position-absolute right-0;
+    top: calc(100% + rem(9));
+    overflow: hidden;
+    color: var(--lad-text);
+    border: rem(1) solid var(--lad-border);
+    border-radius: rem(18);
+    background: var(--lad-surface-raised);
+    box-shadow: 0 rem(14) rem(32) var(--lad-shadow);
+  }
+  .header-account-identity {
+    min-width: 0;
+    border-bottom: rem(1) solid var(--lad-border);
+  }
+  .header-account-identity strong {
+    min-width: 0;
+  }
+  .header-account-actions {
+    padding: rem(6);
+  }
+  .header-account-action {
+    width: 100%;
+    padding: rem(10) rem(12);
+    --uno: d-flex align-center ga-3 cursor-pointer text-decoration-none;
+    color: var(--lad-text);
+    border: 0;
+    border-radius: rem(12);
+    background: transparent;
+    font: inherit;
+    font-weight: var(--lad-font-weight-strong);
+    text-align: left;
+  }
+  .header-account-action:hover {
+    background: var(--lad-surface-soft);
+  }
+  .header-account-action--logout {
+    color: var(--lad-color-danger, #b42318);
   }
   .family-world-wordmark {
     padding-bottom: rem(1);
@@ -206,10 +256,12 @@
     .family-world-header {
       padding-inline: rem(14);
       gap: rem(10);
-      row-gap: rem(4);
     }
     .family-world-brand {
       font-size: rem(17);
+    }
+    .family-world-wordmark {
+      display: none;
     }
     .family-world-logo {
       width: rem(42);
@@ -274,7 +326,7 @@
     }
   }
 
-  @each $tone in world, contributions, wishes, shop, family, profile {
+  @each $tone in world, contributions, goals, wishes, shop, family {
     .navigation-tone--#{$tone} {
       --navigation-tone: var(--lad-tone-#{$tone}-accent);
       --navigation-tone-tint: var(--lad-tone-#{$tone}-tint);

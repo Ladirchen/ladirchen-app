@@ -40,14 +40,14 @@ public sealed class SavingsCommandHandlerTests
     await ExecuteAsync(handler, _childId, "savings.deposit", new
     {
       id = "bike",
-      amount = 15,
+      amount = 20,
     });
 
     var economy = store.RequiredEconomy();
     var goal = economy.SavingsGoals.Single(item => item.Id == new SavingGoalId("bike"));
     var voucher = economy.SavingsVouchers.Single();
-    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(85);
-    await Assert.That(economy.WalletFor(_childId).Available).IsEqualTo(5);
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(80);
+    await Assert.That(economy.WalletFor(_childId).Available).IsEqualTo(0);
     await Assert.That(goal.Saved).IsEqualTo(20);
     await Assert.That(store.EconomyPresentation.SavingGoals.Single().Icon)
       .IsEqualTo("bike-icon");
@@ -71,7 +71,7 @@ public sealed class SavingsCommandHandlerTests
         amount = 6,
       })
     ).Throws<DomainRuleException>();
-    await Assert.That(store.RequiredEconomy().WalletFor(_childId).Balance).IsEqualTo(85);
+    await Assert.That(store.RequiredEconomy().WalletFor(_childId).Balance).IsEqualTo(80);
   }
 
   [Test]
@@ -101,7 +101,7 @@ public sealed class SavingsCommandHandlerTests
 
     var economy = store.RequiredEconomy();
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(20);
-    await Assert.That(economy.SavingsGoals.Single().Saved).IsEqualTo(5);
+    await Assert.That(economy.SavingsGoals.Single().Saved).IsEqualTo(0);
   }
 
   [Test]
@@ -124,7 +124,7 @@ public sealed class SavingsCommandHandlerTests
     await ExecuteAsync(handler, _guardianId, "savings.support-goal", new
     {
       id = "family-trip",
-      amount = 10,
+      amount = 20,
     });
     await ExecuteAsync(handler, _childId, "savings.consent-voucher", new
     {
@@ -209,13 +209,12 @@ public sealed class SavingsCommandHandlerTests
 
     var economy = store.RequiredEconomy();
     var refund = economy.Ledger.Single(item => item.Reason == "Goal cancellation refund");
-    var forfeited = economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited);
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(100);
     await Assert.That(economy.SavingsGoals.Single().Cancelled).IsTrue();
     await Assert.That(store.EconomyPresentation.SavingGoals).IsEmpty();
     await Assert.That(refund.MemberId).IsEqualTo(_childId);
     await Assert.That(refund.Amount).IsEqualTo(30);
-    await Assert.That(forfeited.Amount).IsEqualTo(5);
+    await Assert.That(economy.Ledger.Any(item => item.Kind == LedgerKind.BonusForfeited)).IsFalse();
   }
 
   [Test]
@@ -303,7 +302,7 @@ public sealed class SavingsCommandHandlerTests
 
     var rejectedGoal = store.RequiredEconomy().SavingsGoals.Single();
     await Assert.That(rejectedGoal.CancellationRequest).IsNull();
-    await Assert.That(rejectedGoal.Saved).IsEqualTo(40);
+    await Assert.That(rejectedGoal.Saved).IsEqualTo(30);
 
     await ExecuteAsync(handler, _childId, "savings.request-goal-cancellation", new
     {
@@ -318,13 +317,12 @@ public sealed class SavingsCommandHandlerTests
     var economy = store.RequiredEconomy();
     var cancelledGoal = economy.SavingsGoals.Single();
     var refund = economy.Ledger.Single(item => item.Reason == "Goal cancellation refund");
-    var forfeited = economy.Ledger.Single(item => item.Kind == LedgerKind.BonusForfeited);
     await Assert.That(cancelledGoal.Cancelled).IsTrue();
     await Assert.That(store.EconomyPresentation.SavingGoals).IsEmpty();
     await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(100);
     await Assert.That(refund.MemberId).IsEqualTo(_childId);
     await Assert.That(refund.Amount).IsEqualTo(30);
-    await Assert.That(forfeited.Amount).IsEqualTo(10);
+    await Assert.That(economy.Ledger.Any(item => item.Kind == LedgerKind.BonusForfeited)).IsFalse();
   }
 
   [Test]
@@ -353,8 +351,8 @@ public sealed class SavingsCommandHandlerTests
     var economyAfterDeposit = store.RequiredEconomy();
     var entryIds = economyAfterDeposit.Ledger.Select(item => item.EntryId).ToArray();
     var operationIds = economyAfterDeposit.AppliedOperationIds.Select(item => item.Value).ToArray();
-    await Assert.That(entryIds.Length).IsEqualTo(3);
-    await Assert.That(entryIds.Distinct().Count()).IsEqualTo(3);
+    await Assert.That(entryIds.Length).IsEqualTo(2);
+    await Assert.That(entryIds.Distinct().Count()).IsEqualTo(2);
     await Assert.That(operationIds).IsEquivalentTo(
       [addGoalCommandId.ToString("N"), depositCommandId.ToString("N")]
     );
@@ -381,7 +379,7 @@ public sealed class SavingsCommandHandlerTests
 
     await Assert.That(store.Revision(TypedAggregateKind.FamilyEconomy))
       .IsEqualTo(revisionBeforeReplay);
-    await Assert.That(store.RequiredEconomy().Ledger.Count).IsEqualTo(3);
+    await Assert.That(store.RequiredEconomy().Ledger.Count).IsEqualTo(2);
   }
 
   [Test]
@@ -429,6 +427,30 @@ public sealed class SavingsCommandHandlerTests
     var deduction = second.UserNotifications.Single();
     await Assert.That(deduction.RecipientId).IsEqualTo(_childId);
     await Assert.That(deduction.BodyDe).Contains("3 Ladirchen");
+  }
+
+  [Test]
+  public async Task AdministratorCanDirectlyDeductLadirchenAndNotifiesTheChild()
+  {
+    var store = CreateStore(10);
+    var handler = store.CreateCommandHandler();
+
+    var result = await ExecuteAsync(handler, _guardianId, "savings.direct-deduction", new
+    {
+      childId = _childId.Value,
+      amount = 4,
+      reason = "Broken toy",
+    });
+
+    var economy = store.RequiredEconomy();
+    var entry = economy.Ledger.Single();
+    var notification = result.UserNotifications.Single();
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(6);
+    await Assert.That(entry.Kind).IsEqualTo(LedgerKind.Debit);
+    await Assert.That(entry.Reason).IsEqualTo("Broken toy");
+    await Assert.That(notification.RecipientId).IsEqualTo(_childId);
+    await Assert.That(notification.BodyDe).Contains("4 Ladirchen");
+    await Assert.That(notification.BodyDe).Contains("Broken toy");
   }
 
   private static TestTypedAggregateStore CreateStore(decimal childBalance)

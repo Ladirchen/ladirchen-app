@@ -63,7 +63,7 @@ public sealed partial class FamilyEconomy
       .Where(member => !member.InvitationPending && member.Role == MemberRole.Child)
       .Where(member => _shopTaskGateOverrideMemberIds.Contains(member.Id)
         || !_contributions.Any(contribution =>
-          (contribution.Kind == ContributionKind.Basic || contribution.Kind == ContributionKind.School)
+          contribution.Kind == ContributionKind.Basic
           && contribution.AssigneeId == member.Id
           && contribution.Status == ContributionStatus.Available
         ))

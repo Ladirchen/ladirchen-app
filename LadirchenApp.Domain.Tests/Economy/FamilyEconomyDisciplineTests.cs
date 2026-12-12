@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 using LadirchenApp.Domain.Economy;
@@ -111,6 +112,43 @@ public sealed class FamilyEconomyDisciplineTests
       new BehaviorIncidentId("external-warning"),
       new TransactionId("external-warning"),
       _now
+    )).Throws<DomainRuleException>();
+  }
+
+  [Test]
+  public async Task AdministratorCanDeductAvailableLadirchenWithAReason()
+  {
+    var economy = CreateEconomy();
+    economy.GiveSpecialGift(
+      _guardianId,
+      _childId,
+      new LadirchenAmount(10),
+      "Initial balance",
+      new TransactionId("initial-balance"),
+      _now
+    );
+
+    economy.DeductLadirchen(
+      _guardianId,
+      _childId,
+      new LadirchenAmount(4),
+      "Broken toy",
+      new TransactionId("direct-deduction"),
+      _now.AddMinutes(1)
+    );
+
+    var entry = economy.Ledger.Single(item => item.OperationId == new TransactionId("direct-deduction"));
+    await Assert.That(economy.WalletFor(_childId).Balance).IsEqualTo(6);
+    await Assert.That(entry.Kind).IsEqualTo(LedgerKind.Debit);
+    await Assert.That(entry.Amount).IsEqualTo(4);
+    await Assert.That(entry.Reason).IsEqualTo("Broken toy");
+    await Assert.That(() => economy.DeductLadirchen(
+      _guardianId,
+      _childId,
+      new LadirchenAmount(7),
+      "Too much",
+      new TransactionId("excessive-deduction"),
+      _now.AddMinutes(2)
     )).Throws<DomainRuleException>();
   }
 

@@ -105,7 +105,10 @@ watch(
 watch(
   () => [store.signedInMember?.guardianAccess, currentRoute.path] as const,
   ([access, path]) => {
-    if (access === "external" && !["/app/contributions", "/app/wishes", "/app/shop", "/app/profile"].includes(path)) {
+    if (
+      access === "external" &&
+      !["/app/contributions", "/app/goals", "/app/wishes", "/app/shop", "/app/profile"].includes(path)
+    ) {
       void router.replace("/app/contributions");
     }
   },

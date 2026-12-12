@@ -1,5 +1,5 @@
 <template>
-  <BrandedCard class="time-reward-card pa-4" tone="shop">
+  <BrandedCard v-if="remainingSeconds > 0" class="time-reward-card pa-4" tone="shop">
     <div class="d-flex align-start justify-space-between ga-3">
       <div class="d-flex align-center ga-3 min-w-0">
         <span class="time-reward-icon" aria-hidden="true">{{ reward.icon }}</span>
